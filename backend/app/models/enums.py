@@ -1,0 +1,77 @@
+"""
+Enumerated types used across KIRA agent states, tools, memory, and events.
+"""
+
+from enum import Enum
+
+
+class TaskStatus(str, Enum):
+    PENDING = "PENDING"
+    PLANNING = "PLANNING"
+    WAITING_FOR_APPROVAL = "WAITING_FOR_APPROVAL"
+    EXECUTING = "EXECUTING"
+    VERIFYING = "VERIFYING"
+    RETRYING = "RETRYING"
+    COMPLETED = "COMPLETED"
+    FAILED = "FAILED"
+    CANCELLED = "CANCELLED"
+
+
+class StepStatus(str, Enum):
+    PENDING = "PENDING"
+    RUNNING = "RUNNING"
+    COMPLETED = "COMPLETED"
+    FAILED = "FAILED"
+    SKIPPED = "SKIPPED"
+
+
+class EventType(str, Enum):
+    TASK_CREATED = "TASK_CREATED"
+    PLAN_CREATED = "PLAN_CREATED"
+    STEP_STARTED = "STEP_STARTED"
+    TOOL_SELECTED = "TOOL_SELECTED"
+    TOOL_STARTED = "TOOL_STARTED"
+    TOOL_COMPLETED = "TOOL_COMPLETED"
+    TOOL_FAILED = "TOOL_FAILED"
+    VERIFICATION_STARTED = "VERIFICATION_STARTED"
+    VERIFICATION_COMPLETED = "VERIFICATION_COMPLETED"
+    RETRY_STARTED = "RETRY_STARTED"
+    APPROVAL_REQUIRED = "APPROVAL_REQUIRED"
+    APPROVAL_GRANTED = "APPROVAL_GRANTED"
+    APPROVAL_REJECTED = "APPROVAL_REJECTED"
+    TASK_COMPLETED = "TASK_COMPLETED"
+    TASK_FAILED = "TASK_FAILED"
+    TASK_CANCELLED = "TASK_CANCELLED"
+
+
+class ActionRiskLevel(str, Enum):
+    READ = "READ"                    # automatic
+    ANALYZE = "ANALYZE"              # automatic
+    GENERATE = "GENERATE"            # automatic
+    WRITE = "WRITE"                  # approval when external/persistent
+    EXTERNAL_ACTION = "EXTERNAL_ACTION"  # approval required
+    DESTRUCTIVE = "DESTRUCTIVE"      # blocked by default
+
+
+class ApprovalStatus(str, Enum):
+    PENDING = "PENDING"
+    APPROVED = "APPROVED"
+    REJECTED = "REJECTED"
+
+
+class ToolCategory(str, Enum):
+    RESEARCH = "RESEARCH"
+    DATA_ANALYSIS = "DATA_ANALYSIS"
+    DATABASE = "DATABASE"
+    RETRIEVAL = "RETRIEVAL"
+    FILE_SYSTEM = "FILE_SYSTEM"
+    CODE = "CODE"
+    REPORT = "REPORT"
+    EXTERNAL = "EXTERNAL"
+
+
+class MemoryType(str, Enum):
+    SHORT_TERM = "SHORT_TERM"
+    TASK_WORKING = "TASK_WORKING"
+    LONG_TERM_FACT = "LONG_TERM_FACT"
+    LONG_TERM_PREFERENCE = "LONG_TERM_PREFERENCE"

@@ -1,0 +1,32 @@
+# Core FastAPI & ASGI
+fastapi>=0.110.0,<1.0.0
+uvicorn[standard]>=0.28.0,<1.0.0
+pydantic>=2.6.0,<3.0.0
+pydantic-settings>=2.2.0,<3.0.0
+sse-starlette>=2.0.0,<3.0.0
+python-multipart>=0.0.9
+
+# Database & ORM
+sqlalchemy[asyncio]>=2.0.28,<3.0.0
+asyncpg>=0.29.0,<1.0.0
+aiosqlite>=0.20.0,<1.0.0
+pgvector>=0.2.5,<1.0.0
+
+# LLM Providers & Networking
+httpx>=0.27.0,<1.0.0
+groq>=0.5.0,<1.0.0
+
+# Data Analysis & Compute
+pandas>=2.2.0,<3.0.0
+numpy>=1.26.0,<3.0.0
+matplotlib>=3.8.0,<4.0.0
+
+# Document Processing & RAG
+pypdf>=4.1.0,<5.0.0
+python-docx>=1.1.0,<2.0.0
+markdown>=3.6,<4.0.0
+
+# Testing & Quality
+pytest>=8.1.0,<9.0.0
+pytest-asyncio>=0.23.0,<1.0.0
+pytest-cov>=4.1.0,<5.0.0
