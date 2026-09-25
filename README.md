@@ -9,13 +9,15 @@
 [![Pytest](https://img.shields.io/badge/Pytest-37%2F37_Passed_(100%25)-success.svg)](backend/tests/)
 [![Benchmarks](https://img.shields.io/badge/Evaluation-6%2F6_Passed_(100%25)-success.svg)](evaluation/)
 [![Database](https://img.shields.io/badge/Database-SQLite_Async_%7C_PostgreSQL_pgvector-336791.svg)](backend/app/database/)
+[![Live Demo](https://img.shields.io/badge/Live_Demo-frontend--beryl--phi.vercel.app-000000.svg?logo=vercel&logoColor=white)](https://frontend-beryl-phi.vercel.app/)
+[![API Gateway](https://img.shields.io/badge/API_Docs-FastAPI_Swagger-009688.svg?logo=fastapi&logoColor=white)](https://kira-backend-e61h.onrender.com/api/docs)
 [![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
 ### **Plan. Execute. Verify. Deliver.**
 
 *An enterprise-grade autonomous AI task execution platform where high-level goals are decomposed into multi-step plans, executed through sandboxed tools, cross-examined by an anti-hallucination critic, and delivered with verifiable evidence provenance.*
 
-[Features](#-key-features) • [Architecture](#-system-architecture) • [9 Sandboxed Tools](#-registered-sandboxed-tools) • [Benchmarks](#-evaluation--benchmarks) • [Quickstart](#-quickstart) • [Interview Story](#-interview-talking-points)
+**[🚀 Live Demo](https://frontend-beryl-phi.vercel.app/)** • **[⚡ REST API Docs](https://kira-backend-e61h.onrender.com/api/docs)** • [Features](#-key-features) • [Architecture](#-system-architecture) • [9 Sandboxed Tools](#-registered-sandboxed-tools) • [Benchmarks](#-evaluation--benchmarks) • [Quickstart](#-quickstart) • [Interview Story](#-interview-talking-points)
 
 </div>
 
