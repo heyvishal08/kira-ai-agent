@@ -86,3 +86,21 @@
   mask-composite: exclude;
   pointer-events: none;
 }
+
+/* Hide scrollbar for horizontal scroll areas (touch-friendly on mobile) */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Mobile touch improvements */
+@media (max-width: 640px) {
+  .glass-panel,
+  .glass-panel-subtle {
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+  }
+}

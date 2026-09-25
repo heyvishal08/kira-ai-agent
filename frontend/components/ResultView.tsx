@@ -37,7 +37,7 @@ export function ResultView({ task, onBackToComposer }: ResultViewProps) {
   };
 
   return (
-    <div className="max-w-5xl mx-auto w-full py-6 space-y-6">
+    <div className="max-w-5xl mx-auto w-full py-3 sm:py-6 space-y-4 sm:space-y-6">
       {/* Top Action Bar */}
       <div className="flex items-center justify-between">
         <button
@@ -60,7 +60,7 @@ export function ResultView({ task, onBackToComposer }: ResultViewProps) {
       </div>
 
       {/* Main Executive Result Card */}
-      <div className="glass-panel p-6 rounded-2xl glow-border space-y-5">
+      <div className="glass-panel p-4 sm:p-6 rounded-2xl glow-border space-y-5">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-4 border-b border-surface-border">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400">
@@ -84,7 +84,7 @@ export function ResultView({ task, onBackToComposer }: ResultViewProps) {
 
         {/* Answer */}
         <div>
-          <h4 className="text-xl md:text-2xl font-bold text-white leading-relaxed mb-4">
+          <h4 className="text-lg sm:text-xl md:text-2xl font-bold text-white leading-relaxed mb-4">
             {final?.answer || "Task execution finished."}
           </h4>
 
@@ -126,7 +126,7 @@ export function ResultView({ task, onBackToComposer }: ResultViewProps) {
       </div>
 
       {/* Traceable Sources & Evidence Panel */}
-      <div className="glass-panel p-6 rounded-2xl space-y-4">
+      <div className="glass-panel p-4 sm:p-6 rounded-2xl space-y-4">
         <div className="flex items-center justify-between pb-3 border-b border-surface-border">
           <div className="flex items-center gap-2 text-sm font-semibold text-white">
             <BookOpen className="w-4 h-4 text-cyan-400" />

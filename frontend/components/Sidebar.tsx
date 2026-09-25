@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { 
   LayoutDashboard, 
   PlusCircle, 
@@ -10,7 +11,9 @@ import {
   Settings, 
   Bot,
   ShieldCheck,
-  ChevronRight
+  ChevronRight,
+  Menu,
+  X
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -21,6 +24,8 @@ interface SidebarProps {
 }
 
 export function Sidebar({ activeTab, setActiveTab, systemStatus = "healthy" }: SidebarProps) {
+  const [mobileOpen, setMobileOpen] = useState(false);
+
   const navItems = [
     { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
     { id: "composer", label: "New Task", icon: PlusCircle, highlight: true },
@@ -30,12 +35,17 @@ export function Sidebar({ activeTab, setActiveTab, systemStatus = "healthy" }: S
     { id: "evaluations", label: "Evaluations", icon: FlaskConical },
   ];
 
-  return (
-    <aside className="w-64 border-r border-surface-border bg-surface-50/50 backdrop-blur-xl flex flex-col justify-between p-4 flex-shrink-0 min-h-screen">
+  const handleTabClick = (tabId: string) => {
+    setActiveTab(tabId);
+    setMobileOpen(false);
+  };
+
+  const sidebarContent = (
+    <>
       <div>
         {/* Brand Header */}
         <div className="flex items-center gap-3 px-2 py-3 mb-6">
-          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-cyan-500 flex items-center justify-center shadow-lg shadow-indigo-500/20">
+          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-cyan-500 flex items-center justify-center shadow-lg shadow-indigo-500/20 flex-shrink-0">
             <Bot className="w-5 h-5 text-white" />
           </div>
           <div>
@@ -57,7 +67,7 @@ export function Sidebar({ activeTab, setActiveTab, systemStatus = "healthy" }: S
             return (
               <button
                 key={item.id}
-                onClick={() => setActiveTab(item.id)}
+                onClick={() => handleTabClick(item.id)}
                 className={cn(
                   "w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-medium transition-all group",
                   isActive
@@ -101,6 +111,50 @@ export function Sidebar({ activeTab, setActiveTab, systemStatus = "healthy" }: S
           </div>
         </div>
       </div>
-    </aside>
+    </>
+  );
+
+  return (
+    <>
+      {/* Mobile Hamburger Button — fixed to top-left */}
+      <button
+        onClick={() => setMobileOpen(true)}
+        className="lg:hidden fixed top-3 left-3 z-50 w-10 h-10 rounded-xl bg-surface-50/90 backdrop-blur-md border border-surface-border flex items-center justify-center text-zinc-300 hover:text-white transition shadow-lg"
+        aria-label="Open navigation"
+      >
+        <Menu className="w-5 h-5" />
+      </button>
+
+      {/* Mobile Overlay */}
+      {mobileOpen && (
+        <div
+          className="lg:hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm"
+          onClick={() => setMobileOpen(false)}
+        />
+      )}
+
+      {/* Mobile Slide-in Sidebar */}
+      <aside
+        className={cn(
+          "lg:hidden fixed top-0 left-0 z-50 w-64 h-full border-r border-surface-border bg-surface-50 backdrop-blur-xl flex flex-col justify-between p-4 transform transition-transform duration-300 ease-in-out shadow-2xl",
+          mobileOpen ? "translate-x-0" : "-translate-x-full"
+        )}
+      >
+        {/* Close button for mobile */}
+        <button
+          onClick={() => setMobileOpen(false)}
+          className="absolute top-3 right-3 w-8 h-8 rounded-lg bg-surface-200 hover:bg-surface-300 text-zinc-400 hover:text-white flex items-center justify-center transition"
+          aria-label="Close navigation"
+        >
+          <X className="w-4 h-4" />
+        </button>
+        {sidebarContent}
+      </aside>
+
+      {/* Desktop Sidebar — hidden on mobile */}
+      <aside className="hidden lg:flex w-64 border-r border-surface-border bg-surface-50/50 backdrop-blur-xl flex-col justify-between p-4 flex-shrink-0 min-h-screen">
+        {sidebarContent}
+      </aside>
+    </>
   );
 }

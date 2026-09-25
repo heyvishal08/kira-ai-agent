@@ -85,16 +85,16 @@ export function KnowledgeView() {
   };
 
   return (
-    <div className="max-w-6xl mx-auto w-full py-6 space-y-8">
+    <div className="max-w-6xl mx-auto w-full py-3 sm:py-6 space-y-5 sm:space-y-8">
       <div>
-        <h2 className="text-2xl font-bold text-white tracking-tight">RAGForge Knowledge Center</h2>
+        <h2 className="text-xl sm:text-2xl font-bold text-white tracking-tight">RAGForge Knowledge Center</h2>
         <p className="text-zinc-400 text-xs mt-1">
           Upload and index institutional documents, financial filings, and datasets for grounded semantic retrieval.
         </p>
       </div>
 
       {/* Upload Dropzone */}
-      <div className="glass-panel p-8 rounded-2xl border-dashed border-surface-border text-center space-y-4">
+      <div className="glass-panel p-5 sm:p-8 rounded-2xl border-dashed border-surface-border text-center space-y-4">
         <div className="w-12 h-12 rounded-xl bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 mx-auto flex items-center justify-center">
           <Upload className="w-6 h-6" />
         </div>
@@ -138,7 +138,7 @@ export function KnowledgeView() {
       </div>
 
       {/* Indexed Documents Table */}
-      <div className="glass-panel p-6 rounded-2xl space-y-4">
+      <div className="glass-panel p-4 sm:p-6 rounded-2xl space-y-4">
         <div className="flex items-center justify-between pb-3 border-b border-surface-border">
           <h3 className="text-sm font-semibold text-white">Indexed Documents</h3>
           <span className="text-xs font-mono text-zinc-400">{documents.length} files</span>

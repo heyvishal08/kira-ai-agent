@@ -62,9 +62,9 @@ export function ToolsView() {
   };
 
   return (
-    <div className="max-w-6xl mx-auto w-full py-6 space-y-8">
+    <div className="max-w-6xl mx-auto w-full py-3 sm:py-6 space-y-5 sm:space-y-8">
       <div>
-        <h2 className="text-2xl font-bold text-white tracking-tight">KIRA Tool Catalog & Permissions</h2>
+        <h2 className="text-xl sm:text-2xl font-bold text-white tracking-tight">KIRA Tool Catalog & Permissions</h2>
         <p className="text-zinc-400 text-xs mt-1">
           Registered tools available for autonomous selection by the Agent Orchestrator. Every tool enforces input validation and permission bounds.
         </p>

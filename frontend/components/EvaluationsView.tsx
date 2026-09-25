@@ -40,9 +40,9 @@ export function EvaluationsView({ onRunScenario }: EvaluationsViewProps) {
   }, []);
 
   return (
-    <div className="max-w-6xl mx-auto w-full py-6 space-y-8">
+    <div className="max-w-6xl mx-auto w-full py-3 sm:py-6 space-y-5 sm:space-y-8">
       <div>
-        <h2 className="text-2xl font-bold text-white tracking-tight">KIRA Benchmark & Evaluation Suite</h2>
+        <h2 className="text-xl sm:text-2xl font-bold text-white tracking-tight">KIRA Benchmark & Evaluation Suite</h2>
         <p className="text-zinc-400 text-xs mt-1">
           Standardized test scenarios evaluating task decomposition accuracy, tool grounding, and critic verification integrity.
         </p>
@@ -79,7 +79,7 @@ export function EvaluationsView({ onRunScenario }: EvaluationsViewProps) {
       </div>
 
       {/* Scenarios Grid */}
-      <div className="glass-panel p-6 rounded-2xl space-y-4">
+      <div className="glass-panel p-4 sm:p-6 rounded-2xl space-y-4">
         <div className="flex items-center justify-between pb-3 border-b border-surface-border">
           <h3 className="text-sm font-semibold text-white">Evaluation Scenarios</h3>
           <span className="text-xs font-mono text-zinc-400">{scenarios.length} test cases</span>

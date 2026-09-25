@@ -145,9 +145,9 @@ export default function App() {
       {/* Main Command Center Canvas */}
       <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden">
         {/* Top Header Bar */}
-        <header className="h-16 border-b border-surface-border bg-surface-50/40 backdrop-blur-md px-6 flex items-center justify-between flex-shrink-0">
+        <header className="min-h-[56px] lg:min-h-[64px] border-b border-surface-border bg-surface-50/40 backdrop-blur-md px-4 pl-14 lg:pl-6 lg:px-6 py-2 flex flex-wrap items-center justify-between gap-2 flex-shrink-0">
           <div className="flex items-center gap-3">
-            <h1 className="text-sm font-bold text-white tracking-wide uppercase font-mono">
+            <h1 className="text-xs lg:text-sm font-bold text-white tracking-wide uppercase font-mono">
               {activeTab === "execution"
                 ? task?.status === "COMPLETED"
                   ? "Delivered Result & Evidence"
@@ -155,20 +155,20 @@ export default function App() {
                 : activeTab}
             </h1>
             {activeTaskId && activeTab === "execution" && (
-              <span className="text-xs font-mono text-zinc-500">
+              <span className="text-xs font-mono text-zinc-500 hidden sm:inline">
                 [{activeTaskId.slice(0, 8)}]
               </span>
             )}
           </div>
 
           {/* Right Status Indicators */}
-          <div className="flex items-center gap-3 text-xs">
-            <div className="hidden sm:flex items-center gap-2 px-3 py-1 rounded-lg bg-surface-100 border border-surface-border text-zinc-300 font-mono text-[11px]">
+          <div className="flex items-center gap-2 lg:gap-3 text-xs flex-wrap">
+            <div className="hidden md:flex items-center gap-2 px-3 py-1 rounded-lg bg-surface-100 border border-surface-border text-zinc-300 font-mono text-[11px]">
               <Cpu className="w-3.5 h-3.5 text-purple-400" />
               <span>{systemHealth?.llm?.provider?.toUpperCase() || "GROQ"}</span>
             </div>
 
-            <div className="hidden sm:flex items-center gap-2 px-3 py-1 rounded-lg bg-surface-100 border border-surface-border text-zinc-300 font-mono text-[11px]">
+            <div className="hidden md:flex items-center gap-2 px-3 py-1 rounded-lg bg-surface-100 border border-surface-border text-zinc-300 font-mono text-[11px]">
               <Database className="w-3.5 h-3.5 text-cyan-400" />
               <span>{systemHealth?.database?.dialect?.toUpperCase() || "SQL"}</span>
             </div>
@@ -178,26 +178,28 @@ export default function App() {
                 "Analyze sales_q3.csv, identify revenue drop causes, detect regional anomalies, and compile a report.",
                 ["python_analysis", "report_generator"]
               )}
-              className="flex items-center gap-1.5 px-3 py-1 rounded-lg bg-gradient-to-r from-emerald-600/25 to-cyan-600/25 hover:from-emerald-600/40 hover:to-cyan-600/40 text-emerald-300 border border-emerald-500/40 transition text-[11px] font-mono shadow-sm group cursor-pointer"
+              className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-gradient-to-r from-emerald-600/25 to-cyan-600/25 hover:from-emerald-600/40 hover:to-cyan-600/40 text-emerald-300 border border-emerald-500/40 transition text-[10px] lg:text-[11px] font-mono shadow-sm group cursor-pointer"
               title="1-Click Launch: Autonomous Data Analyst Demo"
             >
               <Play className="w-3 h-3 fill-current text-cyan-400 group-hover:scale-110 transition-transform" />
-              <span>1-Click Demo</span>
+              <span className="hidden sm:inline">1-Click Demo</span>
+              <span className="sm:hidden">Demo</span>
             </button>
 
             <button
               onClick={() => setIsTourOpen(true)}
-              className="flex items-center gap-1.5 px-3 py-1 rounded-lg bg-gradient-to-r from-indigo-600/25 to-purple-600/25 hover:from-indigo-600/40 hover:to-purple-600/40 text-indigo-200 border border-indigo-500/40 transition text-[11px] font-mono shadow-sm group"
+              className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-gradient-to-r from-indigo-600/25 to-purple-600/25 hover:from-indigo-600/40 hover:to-purple-600/40 text-indigo-200 border border-indigo-500/40 transition text-[10px] lg:text-[11px] font-mono shadow-sm group"
             >
               <Sparkles className="w-3.5 h-3.5 text-cyan-400 group-hover:rotate-12 transition-transform" />
-              <span>Architecture Tour</span>
+              <span className="hidden sm:inline">Architecture Tour</span>
+              <span className="sm:hidden">Tour</span>
             </button>
 
             <a
               href="/api/docs"
               target="_blank"
               rel="noreferrer"
-              className="flex items-center gap-1.5 px-3 py-1 rounded-lg bg-indigo-600/20 hover:bg-indigo-600/30 text-indigo-300 border border-indigo-500/30 transition text-[11px] font-mono"
+              className="hidden sm:flex items-center gap-1.5 px-3 py-1 rounded-lg bg-indigo-600/20 hover:bg-indigo-600/30 text-indigo-300 border border-indigo-500/30 transition text-[11px] font-mono"
             >
               <Terminal className="w-3.5 h-3.5" />
               <span>REST Docs</span>
@@ -206,7 +208,7 @@ export default function App() {
         </header>
 
         {/* Scrollable Viewport Area */}
-        <main className="flex-1 overflow-y-auto p-6 md:p-8">
+        <main className="flex-1 overflow-y-auto p-3 sm:p-5 md:p-6 lg:p-8">
           {activeTab === "composer" && (
             <TaskComposer 
               onTaskCreated={handleTaskCreated} 

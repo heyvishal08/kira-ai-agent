@@ -173,10 +173,10 @@ export function TaskComposer({ onTaskCreated, onLaunchDemo }: TaskComposerProps)
   };
 
   return (
-    <div className="max-w-4xl mx-auto w-full py-2 space-y-6 animate-in fade-in duration-300">
+    <div className="max-w-4xl mx-auto w-full py-1 sm:py-2 space-y-4 sm:space-y-6 animate-in fade-in duration-300">
       
       {/* Flagship 1-Click Interactive Demo Hero Banner */}
-      <div className="relative overflow-hidden rounded-2xl border border-indigo-500/30 bg-gradient-to-r from-indigo-950/60 via-[#0E121E]/90 to-cyan-950/40 p-5 md:p-6 backdrop-blur-xl glow-border shadow-xl shadow-indigo-950/20">
+      <div className="relative overflow-hidden rounded-2xl border border-indigo-500/30 bg-gradient-to-r from-indigo-950/60 via-[#0E121E]/90 to-cyan-950/40 p-4 sm:p-5 md:p-6 backdrop-blur-xl glow-border shadow-xl shadow-indigo-950/20">
         <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-1.5 max-w-xl">
             <div className="inline-flex items-center gap-2 px-2.5 py-0.5 rounded-full bg-indigo-500/20 border border-indigo-500/40 text-[11px] font-mono text-indigo-300">
@@ -219,7 +219,7 @@ export function TaskComposer({ onTaskCreated, onLaunchDemo }: TaskComposerProps)
       </div>
 
       {/* Main Goal Composer Card */}
-      <form onSubmit={handleSubmit} className="glass-panel p-6 rounded-2xl glow-border space-y-5 bg-[#0C0E14]/90 backdrop-blur-xl border border-white/[0.08]">
+      <form onSubmit={handleSubmit} className="glass-panel p-4 sm:p-6 rounded-2xl glow-border space-y-4 sm:space-y-5 bg-[#0C0E14]/90 backdrop-blur-xl border border-white/[0.08]">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <span className="text-[11px] uppercase font-mono tracking-wider text-zinc-400 font-semibold">

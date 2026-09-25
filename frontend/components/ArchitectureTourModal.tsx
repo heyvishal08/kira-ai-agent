@@ -100,23 +100,23 @@ Architecture Highlights:
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-in fade-in duration-200">
-      <div className="relative w-full max-w-4xl max-h-[90vh] bg-surface-50 border border-surface-border rounded-2xl shadow-2xl overflow-hidden flex flex-col glow-border">
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-black/80 backdrop-blur-md animate-in fade-in duration-200">
+      <div className="relative w-full sm:max-w-4xl h-full sm:h-auto sm:max-h-[90vh] bg-surface-50 border-t sm:border border-surface-border sm:rounded-2xl shadow-2xl overflow-hidden flex flex-col glow-border">
         
         {/* Header Bar */}
-        <div className="px-6 py-4 border-b border-surface-border bg-surface-100/50 flex items-center justify-between">
+        <div className="px-4 sm:px-6 py-3 sm:py-4 border-b border-surface-border bg-surface-100/50 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-lg bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 flex items-center justify-center">
               <Sparkles className="w-4 h-4 text-cyan-400" />
             </div>
             <div>
-              <h3 className="text-base font-bold text-white tracking-wide flex items-center gap-2">
+              <h3 className="text-sm sm:text-base font-bold text-white tracking-wide flex items-center gap-2 flex-wrap">
                 KIRA System Architecture & Blueprint
                 <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
                   Portfolio Ready
                 </span>
               </h3>
-              <p className="text-xs text-zinc-400">
+              <p className="text-[10px] sm:text-xs text-zinc-400 hidden sm:block">
                 Plan. Execute. Verify. Deliver. • Evidence-First Autonomous Task Platform
               </p>
             </div>
@@ -141,7 +141,7 @@ Architecture Highlights:
         </div>
 
         {/* Tab Navigation */}
-        <div className="px-6 py-2.5 bg-surface-100/20 border-b border-surface-border flex gap-2 overflow-x-auto">
+        <div className="px-3 sm:px-6 py-2 sm:py-2.5 bg-surface-100/20 border-b border-surface-border flex gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar">
           {TOUR_TABS.map((tab) => {
             const Icon = tab.icon;
             const active = activeTab === tab.id;
@@ -164,7 +164,7 @@ Architecture Highlights:
         </div>
 
         {/* Body Content */}
-        <div className="flex-1 overflow-y-auto p-6 space-y-6">
+        <div className="flex-1 overflow-y-auto p-3 sm:p-6 space-y-4 sm:space-y-6">
 
           {/* TAB 1: THE 6-PHASE LOOP */}
           {activeTab === "loop" && (
@@ -360,7 +360,7 @@ Architecture Highlights:
         </div>
 
         {/* Footer */}
-        <div className="px-6 py-3.5 border-t border-surface-border bg-surface-100/30 flex items-center justify-between text-xs text-zinc-400 font-mono">
+        <div className="px-4 sm:px-6 py-3 sm:py-3.5 border-t border-surface-border bg-surface-100/30 flex items-center justify-between text-[10px] sm:text-xs text-zinc-400 font-mono gap-2">
           <div className="flex items-center gap-4">
             <span>FastAPI 0.115 • Next.js 14 • Groq LPU</span>
             <span className="hidden sm:inline text-zinc-600">•</span>
