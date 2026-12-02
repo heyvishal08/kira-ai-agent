@@ -82,9 +82,11 @@ export interface Task {
     execution_summary: Record<string, any>;
   } | null;
   verification_result?: {
-    status: "PASS" | "FAIL" | "NEEDS_RETRY";
+    status: "PASS" | "FAIL" | "NEEDS_RETRY" | "UNVERIFIED";
     score: number;
     reasons: string[];
+    missing_sources?: string[];
+    suggested_action?: string | null;
   } | null;
   error_summary?: string | null;
   steps: TaskStep[];

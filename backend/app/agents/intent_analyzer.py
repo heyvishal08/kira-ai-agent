@@ -49,7 +49,7 @@ class IntentAnalyzer:
             )
 
         # 2. Document / RAG intent
-        if any(term in goal_lower for term in [".pdf", ".docx", "annual report", "policy document", "ragforge", "retrieval"]):
+        if any(term in goal_lower for term in [".pdf", ".docx", "annual report", "policy document", "ragforge", "uploaded document", "my documents", "knowledge base"]):
             return IntentAnalysisResult(
                 category="rag",
                 primary_tool_category=ToolCategory.RETRIEVAL,

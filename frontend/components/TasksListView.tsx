@@ -1,91 +1,119 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { ListTodo, ArrowRight, CheckCircle2, XCircle, Clock } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { Inbox, Plus, Search } from "lucide-react";
 import { Task } from "@/types";
-import { formatDate } from "@/lib/utils";
+import { cn } from "@/lib/utils";
+import { Button, Card, EmptyState, PageHeader } from "@/components/ui";
+import { TaskRow, TaskRowSkeleton } from "@/components/TaskRow";
 
 interface TasksListViewProps {
   onSelectTask: (taskId: string) => void;
+  onNewTask: () => void;
 }
 
-export function TasksListView({ onSelectTask }: TasksListViewProps) {
+const FILTERS = [
+  { id: "all", label: "All" },
+  { id: "completed", label: "Completed" },
+  { id: "active", label: "In progress" },
+  { id: "failed", label: "Failed" },
+] as const;
+
+type FilterId = (typeof FILTERS)[number]["id"];
+
+function matches(task: Task, f: FilterId) {
+  if (f === "all") return true;
+  if (f === "completed") return task.status === "COMPLETED";
+  if (f === "failed") return task.status === "FAILED" || task.status === "CANCELLED";
+  return !["COMPLETED", "FAILED", "CANCELLED"].includes(task.status);
+}
+
+export function TasksListView({ onSelectTask, onNewTask }: TasksListViewProps) {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [loading, setLoading] = useState(true);
+  const [filter, setFilter] = useState<FilterId>("all");
+  const [query, setQuery] = useState("");
 
   useEffect(() => {
-    async function fetchTasks() {
+    (async () => {
       try {
         const res = await fetch("/api/tasks");
-        if (res.ok) {
-          const data = await res.json();
-          setTasks(data);
-        }
+        if (res.ok) setTasks(await res.json());
       } catch (err) {
         console.error("Failed to load tasks", err);
       } finally {
         setLoading(false);
       }
-    }
-    fetchTasks();
+    })();
   }, []);
 
+  const visible = useMemo(
+    () =>
+      tasks.filter((t) => matches(t, filter) && (!query || t.goal.toLowerCase().includes(query.toLowerCase()))),
+    [tasks, filter, query]
+  );
+
   return (
-    <div className="max-w-6xl mx-auto w-full py-3 sm:py-6 space-y-4 sm:space-y-6">
-      <div>
-        <h2 className="text-xl sm:text-2xl font-bold text-white tracking-tight">Execution History & Audit Log</h2>
-        <p className="text-zinc-400 text-xs mt-1">
-          Complete chronological record of all user goals, decomposed plans, executed tool calls, and verified deliveries.
-        </p>
-      </div>
+    <div className="space-y-6 animate-fade-in">
+      <PageHeader
+        title="History"
+        description="Every task KIRA has run, with its plan, tool calls and verified answer."
+        actions={
+          <Button variant="primary" icon={Plus} onClick={onNewTask}>
+            New task
+          </Button>
+        }
+      />
 
-      <div className="glass-panel p-4 sm:p-6 rounded-2xl space-y-4">
-        {tasks.length > 0 ? (
-          <div className="divide-y divide-surface-border/60">
-            {tasks.map((task) => (
-              <div
-                key={task.id}
-                onClick={() => onSelectTask(task.id)}
-                className="py-4 px-3 flex items-center justify-between gap-4 hover:bg-surface-100/50 rounded-xl transition cursor-pointer group"
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="inline-flex rounded-lg border border-surface-border bg-surface-50 p-0.5 self-start">
+          {FILTERS.map((f) => {
+            const count = tasks.filter((t) => matches(t, f.id)).length;
+            return (
+              <button
+                key={f.id}
+                onClick={() => setFilter(f.id)}
+                className={cn(
+                  "h-7 px-3 rounded-md text-xs transition-colors",
+                  filter === f.id ? "bg-surface-200 text-white" : "text-zinc-400 hover:text-zinc-200"
+                )}
               >
-                <div className="min-w-0 flex-1">
-                  <h4 className="text-sm font-medium text-zinc-100 group-hover:text-indigo-300 transition line-clamp-1 mb-1">
-                    {task.goal}
-                  </h4>
-                  <div className="flex items-center gap-3 text-[11px] font-mono text-zinc-500">
-                    <span>ID: {task.id.slice(0, 8)}</span>
-                    <span>•</span>
-                    <span>{formatDate(task.created_at)}</span>
-                    <span>•</span>
-                    <span>{task.steps_total || 1} steps</span>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-3">
-                  <span
-                    className={`text-[10px] font-mono px-2.5 py-0.5 rounded-full border ${
-                      task.status === "COMPLETED"
-                        ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/20"
-                        : task.status === "EXECUTING"
-                        ? "bg-cyan-500/10 text-cyan-400 border-cyan-500/20 animate-pulse"
-                        : task.status === "FAILED"
-                        ? "bg-rose-500/10 text-rose-400 border-rose-500/20"
-                        : "bg-surface-200 text-zinc-300 border-surface-border"
-                    }`}
-                  >
-                    {task.status}
-                  </span>
-                  <ArrowRight className="w-4 h-4 text-zinc-500 group-hover:text-zinc-200 transition" />
-                </div>
-              </div>
-            ))}
-          </div>
-        ) : (
-          <div className="py-12 text-center text-xs text-zinc-500 font-mono">
-            {loading ? "Loading task history..." : "No recorded tasks in database."}
-          </div>
-        )}
+                {f.label}
+                <span className="ml-1.5 text-zinc-500 tabular-nums">{count}</span>
+              </button>
+            );
+          })}
+        </div>
+        <div className="relative sm:w-72">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-500" />
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search tasks"
+            className="w-full h-9 rounded-lg border border-surface-border bg-surface-50 pl-9 pr-3 text-sm text-zinc-200 placeholder:text-zinc-500 focus:outline-none focus:border-indigo-500/50"
+          />
+        </div>
       </div>
+
+      <Card>
+        {loading ? (
+          <TaskRowSkeleton rows={6} />
+        ) : visible.length > 0 ? (
+          <ul className="divide-y divide-surface-border-subtle">
+            {visible.map((t) => (
+              <TaskRow key={t.id} task={t} onClick={() => onSelectTask(t.id)} />
+            ))}
+          </ul>
+        ) : (
+          <EmptyState
+            icon={Inbox}
+            title={tasks.length === 0 ? "No tasks yet" : "No matching tasks"}
+            description={
+              tasks.length === 0 ? "Tasks you run will show up here." : "Try a different filter or search term."
+            }
+          />
+        )}
+      </Card>
     </div>
   );
 }

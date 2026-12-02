@@ -129,41 +129,31 @@ class PythonAnalysisTool(BaseTool):
         analysis_type: str,
     ) -> ToolResultSchema:
         """Performs statistical analysis, anomaly detection, and chart rendering on data."""
-        # Find file or synthesize realistic demo DataFrame
-        df: Optional[pd.DataFrame] = None
-        if file_path_str:
-            p = Path(file_path_str)
-            if not p.is_absolute():
-                p = settings.uploads_dir / file_path_str
-            if p.exists() and p.suffix.lower() == ".csv":
-                try:
-                    df = pd.read_csv(p)
-                except Exception:
-                    df = None
+        # Resolve the dataset: an uploaded/named CSV, else the bundled sample dataset
+        from backend.app.services.sample_data import SALES_CSV, ensure_sample_files, resolve_dataset
 
-        if df is None:
-            # High-fidelity sample dataset representing sales revenue demo
-            np.random.seed(42)
-            dates = pd.date_range(start="2026-01-01", periods=120, freq="D")
-            regions = ["Region A", "Region B", "Region C", "Region D"]
-            categories = ["Enterprise Software", "Cloud Infrastructure", "Professional Services"]
-            
-            data = []
-            for d in dates:
-                for r in regions:
-                    for c in categories:
-                        base = 5000 + np.random.normal(500, 100)
-                        # Inject targeted Q3 revenue decline in Region A
-                        if d.month in [7, 8, 9] and r == "Region A":
-                            base *= 0.388  # 61.2% drop
-                        data.append({
-                            "date": d.strftime("%Y-%m-%d"),
-                            "region": r,
-                            "category": c,
-                            "revenue": round(base, 2),
-                            "units": int(np.random.randint(1, 25)),
-                        })
-            df = pd.DataFrame(data)
+        df: Optional[pd.DataFrame] = None
+        dataset_path = resolve_dataset(file_path_str) if file_path_str else None
+        is_sample = False
+        if dataset_path is None and not file_path_str:
+            ensure_sample_files()
+            dataset_path = resolve_dataset(SALES_CSV)
+            is_sample = True
+        if dataset_path is None or dataset_path.suffix.lower() != ".csv":
+            return ToolResultSchema(
+                tool_name=self.name,
+                status="failed",
+                error=f"Dataset '{file_path_str}' was not found. Upload the CSV on the Documents page first.",
+            )
+        try:
+            df = pd.read_csv(dataset_path)
+        except Exception as read_err:
+            return ToolResultSchema(
+                tool_name=self.name,
+                status="failed",
+                error=f"Could not read {dataset_path.name}: {read_err}",
+            )
+        dataset_label = dataset_path.name + (" (bundled sample data)" if is_sample or dataset_path.name == SALES_CSV else "")
 
         # Numerical descriptive analysis
         num_cols = df.select_dtypes(include=[np.number]).columns.tolist()
@@ -179,10 +169,12 @@ class PythonAnalysisTool(BaseTool):
 
         # Anomaly detection on revenue
         anomalies = []
+        anomaly_count = 0
         if "revenue" in df.columns:
             mean_rev = df["revenue"].mean()
             std_rev = df["revenue"].std()
             anomaly_df = df[df["revenue"] < (mean_rev - 2 * std_rev)]
+            anomaly_count = len(anomaly_df)
             anomalies = anomaly_df.head(5).to_dict(orient="records")
 
         # Regional aggregation
@@ -215,26 +207,59 @@ class PythonAnalysisTool(BaseTool):
             logger.warning(f"Could not render matplotlib chart: {chart_err}")
             chart_filename = None
 
+        # Period-over-period change by region (last quarter vs the one before), computed from the rows
+        period_change: Dict[str, float] = {}
+        biggest_drop: Optional[tuple] = None
+        if {"date", "region", "revenue"}.issubset(df.columns):
+            dated = df.assign(_q=pd.to_datetime(df["date"], errors="coerce").dt.to_period("Q")).dropna(subset=["_q"])
+            quarters = sorted(dated["_q"].unique())
+            if len(quarters) >= 2:
+                prev_q, last_q = quarters[-2], quarters[-1]
+                pivot = dated.groupby(["region", "_q"])["revenue"].sum().unstack()
+                for reg in pivot.index:
+                    before, after = pivot.loc[reg, prev_q], pivot.loc[reg, last_q]
+                    if before and not pd.isna(before) and not pd.isna(after):
+                        period_change[reg] = round(float((after - before) / before * 100), 1)
+                if period_change:
+                    reg, pct = min(period_change.items(), key=lambda kv: kv[1])
+                    biggest_drop = (reg, pct, str(prev_q), str(last_q))
+
         evidence = [
             {
                 "source_type": "python",
-                "title": "Descriptive Statistics",
-                "snippet": f"Analyzed {len(df)} records across columns {', '.join(df.columns)}. Total revenue computed at ${desc.get('revenue', {}).get('sum', 0):,.2f}.",
+                "title": f"Descriptive statistics - {dataset_label}",
+                "snippet": f"Analyzed {len(df)} records across columns {', '.join(map(str, df.columns))}. Total revenue computed at ${desc.get('revenue', {}).get('sum', 0):,.2f}.",
                 "confidence_score": 1.0,
             },
-            {
-                "source_type": "python",
-                "title": "Regional Anomaly Detection",
-                "snippet": f"Identified severe revenue drop in Region A. {len(anomalies)} transactions fell beyond 2 standard deviations below mean.",
-                "confidence_score": 0.99,
-            },
         ]
+        if biggest_drop and biggest_drop[1] < 0:
+            reg, pct, prev_q, last_q = biggest_drop
+            others = ", ".join(f"{r}: {v:+.1f}%" for r, v in period_change.items() if r != reg)
+            evidence.append({
+                "source_type": "python",
+                "title": f"Regional change {prev_q} -> {last_q} - {dataset_label}",
+                "snippet": f"Largest revenue drop in {reg}: {pct:+.1f}% from {prev_q} to {last_q}. Other regions: {others}.",
+                "confidence_score": 1.0,
+            })
+        if anomalies:
+            evidence.append({
+                "source_type": "python",
+                "title": f"Anomaly scan - {dataset_label}",
+                "snippet": f"{anomaly_count} transactions fell more than 2 standard deviations below mean revenue.",
+                "confidence_score": 1.0,
+            })
 
         output = {
+            "dataset": dataset_label,
             "total_records": len(df),
             "descriptive_stats": desc,
             "regional_breakdown": regional_summary,
-            "anomalies_detected": len(anomalies),
+            "regional_change_pct": period_change,
+            "largest_drop": (
+                {"region": biggest_drop[0], "change_pct": biggest_drop[1], "from": biggest_drop[2], "to": biggest_drop[3]}
+                if biggest_drop else None
+            ),
+            "anomalies_detected": anomaly_count,
             "anomaly_sample": anomalies,
             "chart_artifact": chart_filename,
         }

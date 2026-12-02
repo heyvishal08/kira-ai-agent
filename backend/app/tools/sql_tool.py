@@ -160,7 +160,7 @@ class SQLTool(BaseTool):
 
             evidence = [{
                 "source_type": "database",
-                "title": "Production Orders DB (read-only)",
+                "title": "Sample orders database (read-only)",
                 "snippet": f"SQL: {sql_to_execute} | Output: {len(results)} records returned. {explanation}",
                 "confidence_score": 1.0,
             }]

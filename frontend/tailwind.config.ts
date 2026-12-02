@@ -11,19 +11,19 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        background: "#090A0F",
+        background: "#0A0A0C",
         surface: {
-          50: "#131620",
-          100: "#181C2A",
-          200: "#1F2436",
-          300: "#2B324B",
+          50: "#111114",
+          100: "#16161A",
+          200: "#1D1D22",
+          300: "#2A2A31",
           border: "rgba(255, 255, 255, 0.08)",
-          "border-subtle": "rgba(255, 255, 255, 0.04)",
+          "border-subtle": "rgba(255, 255, 255, 0.05)",
         },
         kira: {
           primary: "#6366F1",
-          "primary-hover": "#4F46E5",
-          accent: "#06B6D4",
+          "primary-hover": "#5558E8",
+          accent: "#22D3EE",
           success: "#10B981",
           warning: "#F59E0B",
           danger: "#EF4444",
@@ -34,15 +34,17 @@ const config: Config = {
         sans: ["Inter", "-apple-system", "BlinkMacSystemFont", "Segoe UI", "sans-serif"],
         mono: ["JetBrains Mono", "Fira Code", "Courier New", "monospace"],
       },
-      animation: {
-        "pulse-slow": "pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite",
-        "glow-fade": "glowFade 2s ease-in-out infinite alternate",
+      fontSize: {
+        "2xs": ["0.6875rem", { lineHeight: "1rem" }],
       },
       keyframes: {
-        glowFade: {
-          "0%": { opacity: "0.4" },
-          "100%": { opacity: "0.8" },
+        "fade-in": {
+          from: { opacity: "0", transform: "translateY(4px)" },
+          to: { opacity: "1", transform: "translateY(0)" },
         },
+      },
+      animation: {
+        "fade-in": "fade-in 0.25s ease-out both",
       },
     },
   },

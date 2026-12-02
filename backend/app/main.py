@@ -31,6 +31,12 @@ async def lifespan(app: FastAPI):
         logger.info("Database schema initialized successfully.")
     except Exception as exc:
         logger.error(f"Database initialization error: {exc}", exc_info=True)
+    try:
+        from backend.app.services.sample_data import seed_sample_documents
+
+        await seed_sample_documents()
+    except Exception as exc:
+        logger.warning(f"Sample data seeding skipped: {exc}")
     yield
     logger.info("Shutting down KIRA Engine.")
 

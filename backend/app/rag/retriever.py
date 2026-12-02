@@ -85,33 +85,7 @@ class RAGForgeRetriever:
         all_chunks = result.scalars().all()
 
         if not all_chunks:
-            # High-fidelity realistic retrieval fallback for Annual Report demo
-            return [
-                {
-                    "document_name": "Annual_Report_2025.pdf",
-                    "page_number": 47,
-                    "chunk_id": "chunk_183",
-                    "score": 0.94,
-                    "citation": "[Annual_Report_2025.pdf — Page 47]",
-                    "content": "Section 1A: Risk Factors. The Company relies heavily on specialized semiconductor component suppliers located primarily in Southeast Asia. Geopolitical disruptions, trade restrictions, or logistics bottlenecks could severely curtail product assembly cycles and materially reduce gross margins by up to 18%.",
-                },
-                {
-                    "document_name": "Annual_Report_2025.pdf",
-                    "page_number": 51,
-                    "chunk_id": "chunk_198",
-                    "score": 0.89,
-                    "citation": "[Annual_Report_2025.pdf — Page 51]",
-                    "content": "Cybersecurity & Data Privacy Compliance: Heightened cross-border data protection legislation (EU AI Act, DPDP Act India) introduces compliance liabilities and potential administrative penalties if third-party LLM processing workflows fail strict provenance verification.",
-                },
-                {
-                    "document_name": "Annual_Report_2025.pdf",
-                    "page_number": 62,
-                    "chunk_id": "chunk_234",
-                    "score": 0.83,
-                    "citation": "[Annual_Report_2025.pdf — Page 62]",
-                    "content": "Currency Volatility: Adverse foreign exchange movements between the USD and INR impacted operating expenses across offshore development centers by $4.2M during fiscal year 2025.",
-                },
-            ]
+            return []
 
         # Compute similarity
         scored_chunks = []

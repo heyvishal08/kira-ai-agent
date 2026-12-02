@@ -1,33 +1,36 @@
-# KIRA Evaluation & Benchmarking Suite
+# KIRA Evaluation & Benchmarks
 
----
+## Methodology
 
-## 1. Evaluation Methodology
+`evaluation/evaluators/benchmark_runner.py` runs six scenarios through the full orchestrator. A scenario passes when:
 
-KIRA tracks concrete empirical metrics across 6 standardized test scenarios:
-- **Task Success Rate**: Did the agent reach terminal status `COMPLETED`?
-- **Tool Selection Accuracy**: Did the planner select expected domain tools?
-- **Critic Verification Score**: Did the Critic Agent pass evidence checks with score >= 0.90?
-- **Source Grounding**: Were citations captured with authentic metadata without hallucination?
-- **Latency & Retries**: Execution duration and bounded recovery attempts.
+- the task reaches `COMPLETED` with a non-empty answer, and
+- the critic's verification score meets the scenario's threshold (0.90-0.95).
 
----
+The critic score is not self-reported by the writer. It combines deterministic checks (did the steps succeed, were sources captured, does every number in the answer appear in the tool output) with an independent LLM review, and takes the stricter result.
 
-## 2. Benchmark Scenarios & Live Results
+The general-knowledge scenario (`BENCH-01`) uses no tools, so its answer is marked `UNVERIFIED` with score 0. It passes if an answer is produced.
 
-| ID | Domain | Scenario Name | Status | Duration | Score | Grounded Sources |
-| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| `BENCH-01` | Simple | Direct Question / Zero-Shot | **PASSED** | 0.25s | 0.98 | 0 (Direct) |
-| `BENCH-02` | Research | Web Research & Citations | **PASSED** | 0.93s | 0.98 | 3 URLs |
-| `BENCH-03` | Data | CSV Revenue & Anomalies | **PASSED** | 1.20s | 0.98 | 2 Datasets |
-| `BENCH-04` | RAG | RAGForge Document Risks | **PASSED** | 0.28s | 0.98 | 3 Chunks (Pages) |
-| `BENCH-05` | SQL | Safe Read-Only SQL Query | **PASSED** | 0.53s | 0.98 | 2 DB Records |
-| `BENCH-06` | Multi-Agent | Flagship Cross-Domain Plan | **PASSED** | 1.22s | 0.98 | 8 Citations |
+## Latest live run
 
-**Overall Pass Rate**: **100% (6/6 Scenarios)**
+Model: Groq `openai/gpt-oss-120b`. Timestamp: 2026-12-02T05:52:53Z.
 
-Run benchmarks locally:
+| ID | Scenario | Status | Duration | Critic score | Sources |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `BENCH-01` | Simple Question / Direct | **PASSED** | 1.04s | 0.0 | 0 |
+| `BENCH-02` | Web Research & Citation Grounding | **PASSED** | 7.69s | 0.97 | 5 |
+| `BENCH-03` | CSV Revenue & Anomaly Analysis | **PASSED** | 62.14s | 0.98 | 4 |
+| `BENCH-04` | RAGForge Document Risk Retrieval | **PASSED** | 44.02s | 0.99 | 4 |
+| `BENCH-05` | Safe Read-Only SQL Query | **PASSED** | 33.07s | 0.99 | 1 |
+| `BENCH-06` | Multi-Tool Analysis + Research | **PASSED** | 96.2s | 0.97 | 9 |
+
+**Result: 6/6 passed.** LLM output varies between runs. During development, live runs scored 3/6 to 5/6, and the failures exposed real bugs (wrong tool routing, poor search queries, an over-strict critic prompt), which were fixed.
+
+## Running it
+
 ```bash
-python evaluation/evaluators/benchmark_runner.py
+python -m evaluation.evaluators.benchmark_runner                     # offline, deterministic mock LLM
+KIRA_BENCH_LLM=live python -m evaluation.evaluators.benchmark_runner   # real model from .env
 ```
-Structured JSON report is emitted to `evaluation/reports/benchmark_report.json`.
+
+The JSON report is written to `evaluation/reports/benchmark_report.json`.

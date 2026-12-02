@@ -1,23 +1,11 @@
 "use client";
 
-import { 
-  CheckCircle2, 
-  CircleDot, 
-  Circle, 
-  Activity, 
-  ShieldAlert, 
-  RotateCcw, 
-  XCircle, 
-  Clock, 
-  Terminal, 
-  Layers, 
-  Check, 
-  X,
-  FileCheck,
-  Sparkles
-} from "lucide-react";
-import { Task, TaskEvent, TaskStatus } from "@/types";
-import { cn, formatDate, formatDuration } from "@/lib/utils";
+import { useEffect, useRef } from "react";
+import { ArrowLeft, Check, ChevronRight, ListChecks, RotateCcw, ShieldAlert, Terminal, X } from "lucide-react";
+import { Task, TaskEvent } from "@/types";
+import { cn, formatTime } from "@/lib/utils";
+import { getTool } from "@/lib/catalog";
+import { Badge, Button, Card, CardHeader, StatusBadge, type Tone } from "@/components/ui";
 
 interface ExecutionViewProps {
   task: Task;
@@ -26,6 +14,27 @@ interface ExecutionViewProps {
   onCancel: (taskId: string) => void;
   onApprove: (taskId: string) => void;
   onReject: (taskId: string) => void;
+  onBack: () => void;
+  onRetry: () => void;
+}
+
+/** Turn SCREAMING_SNAKE event types into short readable labels. */
+function eventLabel(type: string): { label: string; tone: Tone } {
+  const t = type.toUpperCase();
+  if (t.includes("FAIL") || t.includes("ERROR")) return { label: "Error", tone: "red" };
+  if (t.includes("APPROV") || t.includes("REJECT")) return { label: "Approval", tone: "amber" };
+  if (t.includes("RETRY") || t.includes("RECOVER")) return { label: "Retry", tone: "amber" };
+  if (t.includes("VERIF") || t.includes("CRITIC")) return { label: "Verify", tone: "purple" };
+  if (t.includes("PLAN")) return { label: "Plan", tone: "indigo" };
+  if (t.includes("TOOL")) return { label: "Tool", tone: "cyan" };
+  if (t.includes("COMPLETE") || t.includes("FINISH")) return { label: "Done", tone: "green" };
+  return {
+    label: t
+      .toLowerCase()
+      .replace(/_/g, " ")
+      .replace(/^\w/, (c) => c.toUpperCase()),
+    tone: "neutral",
+  };
 }
 
 export function ExecutionView({
@@ -35,254 +44,216 @@ export function ExecutionView({
   onCancel,
   onApprove,
   onReject,
+  onBack,
+  onRetry,
 }: ExecutionViewProps) {
-  const getStatusBadge = (status: TaskStatus) => {
-    switch (status) {
-      case "COMPLETED":
-        return {
-          bg: "bg-emerald-500/10 text-emerald-400 border-emerald-500/30",
-          icon: CheckCircle2,
-          label: "Completed",
-        };
-      case "EXECUTING":
-        return {
-          bg: "bg-cyan-500/10 text-cyan-400 border-cyan-500/30 animate-pulse",
-          icon: CircleDot,
-          label: "Executing",
-        };
-      case "PLANNING":
-        return {
-          bg: "bg-indigo-500/10 text-indigo-400 border-indigo-500/30",
-          icon: Layers,
-          label: "Planning",
-        };
-      case "VERIFYING":
-        return {
-          bg: "bg-purple-500/10 text-purple-400 border-purple-500/30 animate-pulse",
-          icon: FileCheck,
-          label: "Verifying",
-        };
-      case "WAITING_FOR_APPROVAL":
-        return {
-          bg: "bg-amber-500/10 text-amber-400 border-amber-500/30 animate-pulse",
-          icon: ShieldAlert,
-          label: "Approval Required",
-        };
-      case "RETRYING":
-        return {
-          bg: "bg-amber-500/10 text-amber-400 border-amber-500/30",
-          icon: RotateCcw,
-          label: "Retrying",
-        };
-      case "FAILED":
-        return {
-          bg: "bg-rose-500/10 text-rose-400 border-rose-500/30",
-          icon: XCircle,
-          label: "Failed",
-        };
-      case "CANCELLED":
-        return {
-          bg: "bg-zinc-500/10 text-zinc-400 border-zinc-500/30",
-          icon: XCircle,
-          label: "Cancelled",
-        };
-      default:
-        return {
-          bg: "bg-zinc-500/10 text-zinc-400 border-zinc-500/30",
-          icon: Clock,
-          label: "Pending",
-        };
-    }
-  };
-
-  const badge = getStatusBadge(task.status);
-  const StatusIcon = badge.icon;
+  const logRef = useRef<HTMLDivElement>(null);
   const isTerminal = ["COMPLETED", "FAILED", "CANCELLED"].includes(task.status);
+  const steps = task.plan_data?.steps ?? [];
+  const total = task.steps_total || steps.length;
+  const done = task.status === "COMPLETED" ? total : Math.max(0, (task.current_step || 1) - 1);
+  const pct = total > 0 ? Math.min(100, Math.round((done / total) * 100)) : 0;
+
+  useEffect(() => {
+    const el = logRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [events.length]);
 
   return (
-    <div className="max-w-5xl mx-auto w-full py-3 sm:py-6 space-y-4 sm:space-y-6">
-      {/* Top Banner: Goal & State */}
-      <div className="glass-panel p-4 sm:p-6 rounded-2xl glow-border">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-4">
-          <div className="flex items-center gap-2.5">
-            <div className={cn("px-3 py-1 rounded-full border text-xs font-mono flex items-center gap-1.5", badge.bg)}>
-              <StatusIcon className="w-3.5 h-3.5" />
-              <span>{badge.label.toUpperCase()}</span>
-            </div>
-            {task.steps_total > 0 && (
-              <span className="text-xs font-mono text-zinc-400">
-                Step {task.current_step} of {task.steps_total}
-              </span>
-            )}
-          </div>
+    <div className="space-y-6 animate-fade-in">
+      <button onClick={onBack} className="inline-flex items-center gap-1.5 text-sm text-zinc-500 hover:text-zinc-200">
+        <ArrowLeft className="w-4 h-4" /> New task
+      </button>
 
-          {!isTerminal && (
-            <button
-              onClick={() => onCancel(task.id)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-100 hover:bg-rose-500/20 text-zinc-400 hover:text-rose-300 text-xs transition border border-surface-border"
-            >
-              <X className="w-3.5 h-3.5" />
-              <span>Cancel Task</span>
-            </button>
-          )}
-        </div>
-
-        <h3 className="text-lg md:text-xl font-semibold text-white mb-2 leading-relaxed">
-          {task.goal}
-        </h3>
-
-        <div className="flex flex-wrap items-center gap-2 sm:gap-4 text-xs font-mono text-zinc-400 pt-3 border-t border-surface-border">
-          <span>ID: {task.id.slice(0, 8)}</span>
-          <span>Created: {formatDate(task.created_at)}</span>
-          {isStreaming && (
-            <span className="flex items-center gap-1.5 text-cyan-400">
-              <span className="w-2 h-2 rounded-full bg-cyan-400 animate-ping" />
-              <span>LIVE SSE STREAM</span>
+      {/* Header */}
+      <div>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <StatusBadge status={task.status} />
+          {total > 0 && !isTerminal && (
+            <span className="text-xs text-zinc-500">
+              Step {Math.min(task.current_step || 1, total)} of {total}
             </span>
           )}
+          {isStreaming && <span className="text-xs text-zinc-500">· Live</span>}
         </div>
+        <div className="mt-3 flex flex-col md:flex-row md:items-start justify-between gap-4">
+          <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-white leading-snug max-w-3xl">
+            {task.goal}
+          </h1>
+          <div className="flex gap-2 flex-shrink-0">
+            {!isTerminal && (
+              <Button variant="danger" size="sm" icon={X} onClick={() => onCancel(task.id)}>
+                Cancel
+              </Button>
+            )}
+            {(task.status === "FAILED" || task.status === "CANCELLED") && (
+              <Button variant="primary" size="sm" icon={RotateCcw} onClick={onRetry}>
+                Run again
+              </Button>
+            )}
+          </div>
+        </div>
+
+        {/* Progress */}
+        {total > 0 && (
+          <div className="mt-5 h-1 w-full rounded-full bg-surface-200 overflow-hidden">
+            <div
+              className={cn(
+                "h-full rounded-full transition-all duration-500",
+                task.status === "FAILED" ? "bg-rose-500" : "bg-indigo-500"
+              )}
+              style={{ width: `${pct}%` }}
+            />
+          </div>
+        )}
       </div>
 
-      {/* Human Approval Required Card */}
+      {/* Approval */}
       {task.status === "WAITING_FOR_APPROVAL" && (
-        <div className="p-3 sm:p-5 rounded-2xl bg-amber-500/10 border border-amber-500/30 space-y-3">
-          <div className="flex items-center gap-2 text-amber-400 font-semibold text-sm">
-            <ShieldAlert className="w-5 h-5 flex-shrink-0" />
-            <span>Human Approval Required</span>
-          </div>
-          <p className="text-xs text-zinc-300 leading-relaxed">
-            KIRA has halted execution before proceeding with a protected external or persistent action.
-            Review the step parameters and choose whether to authorize execution.
-          </p>
-          <div className="flex items-center gap-3 pt-2">
-            <button
-              onClick={() => onApprove(task.id)}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-medium shadow-md shadow-emerald-600/20 transition"
-            >
-              <Check className="w-4 h-4" />
-              <span>Approve & Continue</span>
-            </button>
-            <button
-              onClick={() => onReject(task.id)}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-surface-100 hover:bg-rose-500/20 text-zinc-300 hover:text-rose-300 text-xs font-medium border border-surface-border transition"
-            >
-              <X className="w-4 h-4" />
-              <span>Reject Action</span>
-            </button>
+        <div className="rounded-xl border border-amber-500/30 bg-amber-500/[0.07] p-5">
+          <div className="flex items-start gap-3">
+            <ShieldAlert className="w-5 h-5 text-amber-400 flex-shrink-0 mt-0.5" />
+            <div className="flex-1">
+              <h2 className="text-sm font-semibold text-amber-100">Your approval is needed</h2>
+              <p className="mt-1 text-sm text-zinc-300">
+                The next step would act outside the sandbox (for example, sending an email). KIRA has paused until you
+                decide.
+              </p>
+              <div className="mt-4 flex flex-wrap gap-2">
+                <Button variant="success" size="sm" icon={Check} onClick={() => onApprove(task.id)}>
+                  Approve and continue
+                </Button>
+                <Button variant="danger" size="sm" icon={X} onClick={() => onReject(task.id)}>
+                  Reject
+                </Button>
+              </div>
+            </div>
           </div>
         </div>
       )}
 
-      {/* Two Column Layout: Plan Checklist vs Event Timeline */}
-      <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-12">
-        {/* Left Column: Structured Plan Checklist (5 cols) */}
-        <div className="lg:col-span-5 glass-panel p-3 sm:p-5 rounded-2xl space-y-4">
-          <div className="flex items-center justify-between pb-3 border-b border-surface-border">
-            <div className="flex items-center gap-2 text-sm font-semibold text-white">
-              <Layers className="w-4 h-4 text-indigo-400" />
-              <span>Execution Plan</span>
-            </div>
-            {task.plan_data && (
-              <span className="text-[11px] font-mono text-zinc-400 uppercase">
-                {task.plan_data.complexity}
-              </span>
-            )}
-          </div>
+      {/* Failure */}
+      {task.status === "FAILED" && task.error_summary && (
+        <div className="rounded-xl border border-rose-500/25 bg-rose-500/[0.07] p-5">
+          <h2 className="text-sm font-semibold text-rose-200">What went wrong</h2>
+          <p className="mt-1 text-sm text-zinc-300 whitespace-pre-wrap">{task.error_summary}</p>
+        </div>
+      )}
 
-          {task.plan_data?.steps && task.plan_data.steps.length > 0 ? (
-            <div className="space-y-3">
-              {task.plan_data.steps.map((s, idx) => {
-                const stepNum = s.id || idx + 1;
-                const isCompleted = task.status === "COMPLETED" || stepNum < task.current_step;
-                const isRunning = task.status === "EXECUTING" && stepNum === task.current_step;
-                const isPending = stepNum > task.current_step;
-
+      <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
+        {/* Plan */}
+        <Card className="lg:col-span-2 self-start">
+          <CardHeader
+            icon={ListChecks}
+            title="Plan"
+            description={steps.length ? `${steps.length} steps` : "Building a plan…"}
+          />
+          {steps.length > 0 ? (
+            <ol className="p-5">
+              {steps.map((s, idx) => {
+                const n = s.id || idx + 1;
+                const completed = task.status === "COMPLETED" || n < task.current_step;
+                const running = !isTerminal && n === task.current_step;
+                const failed = task.status === "FAILED" && n === task.current_step;
+                const tool = getTool(s.tool);
+                const last = idx === steps.length - 1;
                 return (
-                  <div
-                    key={stepNum}
-                    className={cn(
-                      "p-3 rounded-xl border text-xs transition-all",
-                      isRunning
-                        ? "bg-cyan-500/10 border-cyan-500/30 text-white shadow-sm"
-                        : isCompleted
-                        ? "bg-surface-100/60 border-surface-border text-zinc-300"
-                        : "bg-surface-100/30 border-surface-border/50 text-zinc-500"
-                    )}
-                  >
-                    <div className="flex items-start gap-2.5">
-                      <div className="mt-0.5">
-                        {isCompleted ? (
-                          <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-                        ) : isRunning ? (
-                          <CircleDot className="w-4 h-4 text-cyan-400 animate-pulse" />
-                        ) : (
-                          <Circle className="w-4 h-4 text-zinc-600" />
+                  <li key={n} className="relative flex gap-3 pb-5 last:pb-0">
+                    {!last && (
+                      <span
+                        className={cn(
+                          "absolute left-[11px] top-7 bottom-1 w-px",
+                          completed ? "bg-indigo-500/50" : "bg-surface-300"
                         )}
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center justify-between gap-2 mb-1">
-                          <span className="font-mono text-[10px] uppercase tracking-wider text-zinc-400">
-                            Step {stepNum}
-                          </span>
-                          <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-surface-200 text-indigo-300">
-                            {s.tool}
-                          </span>
-                        </div>
-                        <p className="text-xs leading-relaxed">{s.description}</p>
-                      </div>
+                      />
+                    )}
+                    <span
+                      className={cn(
+                        "relative z-10 w-6 h-6 rounded-full flex items-center justify-center text-2xs font-medium flex-shrink-0 border",
+                        failed
+                          ? "bg-rose-500/15 border-rose-500/40 text-rose-300"
+                          : completed
+                          ? "bg-indigo-500 border-indigo-500 text-white"
+                          : running
+                          ? "bg-surface-100 border-indigo-400 text-indigo-300"
+                          : "bg-surface-100 border-surface-300 text-zinc-500"
+                      )}
+                    >
+                      {failed ? <X className="w-3 h-3" /> : completed ? <Check className="w-3 h-3" /> : n}
+                      {running && <span className="absolute inset-0 rounded-full border border-indigo-400 animate-ping" />}
+                    </span>
+                    <div className="min-w-0 pt-0.5">
+                      <p className={cn("text-sm leading-snug", completed || running ? "text-zinc-100" : "text-zinc-500")}>
+                        {s.description}
+                      </p>
+                      <span className="mt-1.5 inline-flex items-center gap-1 text-2xs text-zinc-500">
+                        <tool.icon className="w-3 h-3" /> {tool.label}
+                      </span>
                     </div>
-                  </div>
+                  </li>
                 );
               })}
-            </div>
+            </ol>
           ) : (
-            <div className="py-8 text-center text-xs text-zinc-500 font-mono">
-              Synthesizing structured plan...
+            <div className="p-5 space-y-3">
+              {[0, 1, 2].map((i) => (
+                <div key={i} className="flex gap-3">
+                  <div className="w-6 h-6 rounded-full bg-surface-200 animate-pulse" />
+                  <div className="flex-1 h-4 mt-1 rounded bg-surface-200 animate-pulse" />
+                </div>
+              ))}
             </div>
           )}
-        </div>
+        </Card>
 
-        {/* Right Column: Execution Event Timeline (7 cols) */}
-        <div className="lg:col-span-7 glass-panel p-3 sm:p-5 rounded-2xl flex flex-col h-[360px] sm:h-[420px] lg:h-[520px]">
-          <div className="flex items-center justify-between pb-3 border-b border-surface-border mb-3">
-            <div className="flex items-center gap-2 text-sm font-semibold text-white">
-              <Terminal className="w-4 h-4 text-cyan-400" />
-              <span>Real-Time Event Stream</span>
-            </div>
-            <span className="text-[11px] font-mono text-zinc-400">
-              {events.length} Events Logged
-            </span>
+        {/* Activity log */}
+        <Card className="lg:col-span-3 flex flex-col lg:h-[560px] h-[440px]">
+          <CardHeader
+            icon={Terminal}
+            title="Activity"
+            description="Every decision and tool call, as it happens"
+            action={<span className="text-xs text-zinc-500 tabular-nums">{events.length} events</span>}
+          />
+          <div ref={logRef} className="flex-1 overflow-y-auto">
+            {events.length === 0 ? (
+              <div className="p-5 text-sm text-zinc-500">Waiting for the first event…</div>
+            ) : (
+              <ul className="divide-y divide-surface-border-subtle">
+                {events.map((ev, i) => {
+                  const meta = eventLabel(ev.event_type);
+                  const hasPayload = ev.payload && Object.keys(ev.payload).length > 0;
+                  const latest = i === events.length - 1 && isStreaming;
+                  return (
+                    <li key={ev.id || i} className={cn("px-5 py-3", latest && "bg-indigo-500/[0.05]")}>
+                      <div className="flex items-start gap-3">
+                        <span className="text-2xs font-mono text-zinc-600 pt-0.5 w-14 flex-shrink-0 tabular-nums">
+                          {formatTime(ev.timestamp)}
+                        </span>
+                        <Badge tone={meta.tone} className="flex-shrink-0 w-[60px] justify-center">
+                          {meta.label}
+                        </Badge>
+                        <div className="min-w-0 flex-1">
+                          <p className="text-sm text-zinc-200 leading-snug break-words">{ev.summary}</p>
+                          {hasPayload && (
+                            <details className="group mt-1">
+                              <summary className="inline-flex items-center gap-1 text-2xs text-zinc-500 hover:text-zinc-300 cursor-pointer list-none">
+                                <ChevronRight className="w-3 h-3 transition-transform group-open:rotate-90" />
+                                Details
+                              </summary>
+                              <pre className="mt-2 max-h-48 overflow-auto rounded-md bg-background border border-surface-border p-3 text-2xs font-mono text-zinc-400 whitespace-pre-wrap break-all">
+                                {JSON.stringify(ev.payload, null, 2)}
+                              </pre>
+                            </details>
+                          )}
+                        </div>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
           </div>
-
-          {/* Scrollable Events List */}
-          <div className="flex-1 overflow-y-auto pr-1 space-y-2.5 font-mono text-xs">
-            {events.map((ev, index) => {
-              const isLast = index === events.length - 1;
-              return (
-                <div
-                  key={ev.id || index}
-                  className={cn(
-                    "p-3 rounded-xl border transition-all",
-                    isLast && isStreaming
-                      ? "bg-indigo-950/30 border-indigo-500/40 text-indigo-200"
-                      : "bg-surface-100/50 border-surface-border text-zinc-300"
-                  )}
-                >
-                  <div className="flex items-center justify-between gap-2 text-[10px] text-zinc-500 mb-1">
-                    <span className="text-indigo-400 font-semibold">{ev.event_type}</span>
-                    <span>{formatDate(ev.timestamp)}</span>
-                  </div>
-                  <p className="text-xs leading-relaxed text-zinc-200">{ev.summary}</p>
-                  {ev.payload && Object.keys(ev.payload).length > 0 && (
-                    <div className="mt-1.5 pt-1.5 border-t border-surface-border/60 text-[11px] text-zinc-400 truncate">
-                      {JSON.stringify(ev.payload)}
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        </div>
+        </Card>
       </div>
     </div>
   );

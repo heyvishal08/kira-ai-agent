@@ -1,410 +1,282 @@
 "use client";
 
-import { useState } from "react";
-import { 
-  Sparkles, 
-  Send, 
-  FileSpreadsheet, 
-  Search, 
-  FileText, 
-  Database, 
-  Github, 
-  ShieldAlert, 
-  Loader2,
-  Mail,
-  Terminal,
+import { useRef, useState } from "react";
+import {
+  ArrowRight,
+  ArrowUp,
+  CheckCircle2,
+  ListChecks,
   Play,
-  CornerDownLeft
+  ShieldCheck,
+  SlidersHorizontal,
+  Sparkles,
+  Wrench,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { DEMOS, TOOLS } from "@/lib/catalog";
+import { Button } from "@/components/ui";
 
 interface TaskComposerProps {
-  onTaskCreated: (taskId: string) => void;
-  onLaunchDemo?: (prompt: string, tools: string[]) => void;
+  onRun: (prompt: string, tools: string[], requireApproval?: boolean) => void;
+  onOpenTour: () => void;
 }
 
-const DEMO_TEMPLATES = [
-  {
-    id: "data",
-    title: "Autonomous Data Analyst",
-    icon: FileSpreadsheet,
-    prompt: "Analyze sales_q3.csv, identify revenue drop causes, detect regional anomalies, and compile a report.",
-    tool: "python_analysis",
-    badge: "Python + Pandas",
-    accent: "text-emerald-400 bg-emerald-500/10 border-emerald-500/20",
-    desc: "Executes Python in sandboxed subprocess to detect a 61.2% regional anomaly without guessed math.",
-  },
-  {
-    id: "research",
-    title: "Market Intelligence & Web",
-    icon: Search,
-    prompt: "Research the current Data Analyst job market in India, identify the most requested skills, and cite sources.",
-    tool: "web_search",
-    badge: "Live Web + URLs",
-    accent: "text-cyan-400 bg-cyan-500/10 border-cyan-500/20",
-    desc: "Queries real-time web articles, extracts demand percentages, and cites verified URLs.",
-  },
-  {
-    id: "system",
-    title: "OS System Operator",
-    icon: Terminal,
-    prompt: "Inspect host system hardware specifications, list active workspace directories, and generate a system audit report.",
-    tool: "system_terminal",
-    badge: "PowerShell Host",
-    accent: "text-indigo-400 bg-indigo-500/10 border-indigo-500/20",
-    desc: "Runs sandboxed OS commands to inspect CPU, RAM, and disk with destructive command blocking.",
-  },
-  {
-    id: "email",
-    title: "Email Dispatcher",
-    icon: Mail,
-    prompt: "Draft and dispatch an executive email briefing to leadership@company.internal summarizing Q3 revenue insights.",
-    tool: "email_tool",
-    badge: "SMTP / Sandbox",
-    accent: "text-purple-400 bg-purple-500/10 border-purple-500/20",
-    desc: "Stages emails in safe sandbox preview artifacts or live SMTP with human-in-the-loop protection.",
-  },
-  {
-    id: "rag",
-    title: "Document Provenance RAG",
-    icon: FileText,
-    prompt: "Retrieve major corporate risk factors from Annual_Report_2025.pdf and cite specific page provenance.",
-    tool: "ragforge_retriever",
-    badge: "Vector + Page Provenance",
-    accent: "text-blue-400 bg-blue-500/10 border-blue-500/20",
-    desc: "Retrieves dense vector embeddings with exact paragraph and page-level citations.",
-  },
-  {
-    id: "sql",
-    title: "Safe SQL Query Engine",
-    icon: Database,
-    prompt: "Which customers generated the most revenue in the orders database? Run read-only query and explain.",
-    tool: "sql_tool",
-    badge: "Read-Only SQL",
-    accent: "text-amber-400 bg-amber-500/10 border-amber-500/20",
-    desc: "Executes read-only SQL queries with AST-level mutation blocking (DROP/DELETE blocked).",
-  },
+const STEPS = [
+  { icon: ListChecks, title: "Plan", text: "Breaks your goal into small, ordered steps." },
+  { icon: Wrench, title: "Execute", text: "Runs real tools — Python, SQL, web, documents." },
+  { icon: ShieldCheck, title: "Verify", text: "A critic agent checks every claim against the evidence." },
+  { icon: CheckCircle2, title: "Deliver", text: "You get an answer with sources you can click." },
 ];
 
-const AVAILABLE_TOOLS = [
-  { id: "python_analysis", name: "Python Sandbox" },
-  { id: "web_search", name: "Live Web" },
-  { id: "ragforge_retriever", name: "RAGForge Vector" },
-  { id: "sql_tool", name: "Safe SQL Engine" },
-  { id: "system_terminal", name: "PowerShell Host" },
-  { id: "email_tool", name: "Email Dispatcher" },
-  { id: "github_analyzer", name: "Code Auditor" },
-  { id: "report_generator", name: "Executive Report" },
-];
-
-export function TaskComposer({ onTaskCreated, onLaunchDemo }: TaskComposerProps) {
+export function TaskComposer({ onRun, onOpenTour }: TaskComposerProps) {
   const [goal, setGoal] = useState("");
   const [selectedTools, setSelectedTools] = useState<string[]>([]);
   const [requireApproval, setRequireApproval] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
-  const [launchingDemoId, setLaunchingDemoId] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [showOptions, setShowOptions] = useState(false);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
 
-  const toggleTool = (toolId: string) => {
-    setSelectedTools((prev) =>
-      prev.includes(toolId) ? prev.filter((t) => t !== toolId) : [...prev, toolId]
-    );
+  const toggleTool = (id: string) =>
+    setSelectedTools((prev) => (prev.includes(id) ? prev.filter((t) => t !== id) : [...prev, id]));
+
+  const submit = () => {
+    if (!goal.trim()) return;
+    onRun(goal, selectedTools, requireApproval);
   };
 
-  const handleSelectTemplate = (templatePrompt: string, tool: string) => {
-    setGoal(templatePrompt);
-    if (!selectedTools.includes(tool)) {
-      setSelectedTools([tool, "report_generator"]);
-    }
-  };
-
-  const handleRunTemplate = async (templateId: string, templatePrompt: string, tool: string, e: React.MouseEvent) => {
-    e.stopPropagation();
-    setLaunchingDemoId(templateId);
-    setError(null);
-    try {
-      if (onLaunchDemo) {
-        onLaunchDemo(templatePrompt, [tool, "report_generator"]);
-        return;
-      }
-
-      setGoal(templatePrompt);
-      setSelectedTools([tool, "report_generator"]);
-      await dispatchTask(templatePrompt, [tool, "report_generator"], requireApproval);
-    } catch (err: any) {
-      setError(err.message || "Failed to launch demo");
-      setLaunchingDemoId(null);
-    }
-  };
-
-  const dispatchTask = async (taskGoal: string, tools?: string[], approval: boolean = false) => {
-    setSubmitting(true);
-    setError(null);
-    try {
-      const res = await fetch("/api/tasks", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          goal: taskGoal.trim(),
-          preferred_tools: tools && tools.length > 0 ? tools : undefined,
-          require_approval: approval,
-        }),
-      });
-
-      if (!res.ok) {
-        const errData = await res.json().catch(() => ({}));
-        throw new Error(errData.detail || errData.message || `Server responded with code ${res.status}`);
-      }
-
-      const data = await res.json();
-      onTaskCreated(data.id);
-    } catch (err: any) {
-      setError(err.message || "Failed to create task");
-    } finally {
-      setSubmitting(false);
-      setLaunchingDemoId(null);
-    }
-  };
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!goal.trim() || submitting) return;
-    await dispatchTask(goal, selectedTools, requireApproval);
+  const fillExample = (prompt: string, tools: string[]) => {
+    setGoal(prompt);
+    setSelectedTools(tools);
+    textareaRef.current?.focus();
   };
 
   return (
-    <div className="max-w-4xl mx-auto w-full py-1 sm:py-2 space-y-4 sm:space-y-6 animate-in fade-in duration-300">
-      
-      {/* Flagship 1-Click Interactive Demo Hero Banner */}
-      <div className="relative overflow-hidden rounded-2xl border border-indigo-500/30 bg-gradient-to-r from-indigo-950/60 via-[#0E121E]/90 to-cyan-950/40 p-4 sm:p-5 md:p-6 backdrop-blur-xl glow-border shadow-xl shadow-indigo-950/20">
-        <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="space-y-1.5 max-w-xl">
-            <div className="inline-flex items-center gap-2 px-2.5 py-0.5 rounded-full bg-indigo-500/20 border border-indigo-500/40 text-[11px] font-mono text-indigo-300">
-              <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-ping" />
-              <span>Flagship Interactive Demo</span>
-            </div>
-            <h3 className="text-base md:text-lg font-bold text-white tracking-tight flex items-center gap-2">
-              Autonomous Data Analyst & Anomaly Detector
-            </h3>
-            <p className="text-xs text-zinc-300 leading-relaxed">
-              Executes sandboxed Python + Pandas to analyze <code className="text-cyan-300 font-mono">sales_q3.csv</code>, identifies the 61.2% regional revenue drop, grounds every number with the Critic, and streams the verified report in real-time.
-            </p>
-          </div>
-
-          <button
-            type="button"
-            id="launch-flagship-demo-btn"
-            disabled={submitting || launchingDemoId !== null}
-            onClick={(e) => handleRunTemplate(
-              "flagship",
-              "Analyze sales_q3.csv, identify revenue drop causes, detect regional anomalies, and compile a report.",
-              "python_analysis",
-              e
-            )}
-            className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-gradient-to-r from-indigo-600 to-cyan-600 hover:from-indigo-500 hover:to-cyan-500 active:scale-[0.98] text-white text-xs font-semibold tracking-wide uppercase font-mono shadow-lg shadow-indigo-600/30 border border-white/20 transition-all flex-shrink-0 cursor-pointer disabled:opacity-50"
-          >
-            {launchingDemoId === "flagship" ? (
-              <>
-                <Loader2 className="w-4 h-4 animate-spin text-cyan-300" />
-                <span>Launching Agent...</span>
-              </>
-            ) : (
-              <>
-                <Play className="w-3.5 h-3.5 fill-current text-cyan-300" />
-                <span>Launch Demo (1-Click)</span>
-              </>
-            )}
-          </button>
-        </div>
-      </div>
-
-      {/* Main Goal Composer Card */}
-      <form onSubmit={handleSubmit} className="glass-panel p-4 sm:p-6 rounded-2xl glow-border space-y-4 sm:space-y-5 bg-[#0C0E14]/90 backdrop-blur-xl border border-white/[0.08]">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <span className="text-[11px] uppercase font-mono tracking-wider text-zinc-400 font-semibold">
-              Natural Language Objective
-            </span>
-          </div>
-          <span className="text-[10px] font-mono text-zinc-500 hidden sm:inline">
-            Decomposed into typed plan steps • Anti-hallucination Critic active
-          </span>
-        </div>
-
+    <div className="animate-fade-in">
+      {/* Hero */}
+      <section className="relative max-w-3xl mx-auto text-center pt-2 sm:pt-8">
+        <div className="absolute inset-x-0 -top-10 h-64 bg-grid [mask-image:radial-gradient(ellipse_at_center,black,transparent_70%)] pointer-events-none" />
         <div className="relative">
+          <button
+            onClick={onOpenTour}
+            className="inline-flex items-center gap-2 rounded-full border border-surface-border bg-surface-100 pl-1.5 pr-3 py-1 text-xs text-zinc-400 hover:text-zinc-200 hover:border-zinc-700 transition-colors"
+          >
+            <span className="rounded-full bg-indigo-500/15 text-indigo-300 px-2 py-0.5 font-medium">New</span>
+            See how KIRA works
+            <ArrowRight className="w-3 h-3" />
+          </button>
+          <h1 className="mt-5 text-3xl sm:text-4xl font-semibold tracking-tight text-white text-balance">
+            What should KIRA get done?
+          </h1>
+          <p className="mt-3 text-base text-zinc-400 max-w-xl mx-auto text-balance">
+            Describe a goal in plain English. KIRA plans it, runs real tools, checks its own work, and gives you an
+            answer backed by sources.
+          </p>
+        </div>
+      </section>
+
+      {/* Composer */}
+      <section className="relative max-w-3xl mx-auto mt-8">
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            submit();
+          }}
+          className="rounded-2xl border border-surface-border bg-surface-50 shadow-2xl shadow-black/40 focus-within:border-indigo-500/50 transition-colors"
+        >
+          <label htmlFor="goal" className="sr-only">
+            Task goal
+          </label>
           <textarea
+            id="goal"
+            ref={textareaRef}
             value={goal}
             onChange={(e) => setGoal(e.target.value)}
             onKeyDown={(e) => {
-              if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
+              if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
                 e.preventDefault();
-                handleSubmit(e);
+                submit();
               }
             }}
-            placeholder="Describe what KIRA should accomplish, or select a demo below (e.g. 'Analyze sales_q3.csv, find regional anomalies and cite findings')..."
-            rows={4}
-            className="w-full bg-[#111420]/80 border border-white/[0.08] rounded-xl p-4 text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:ring-1 focus:ring-indigo-500/50 focus:border-indigo-500/60 transition resize-none leading-relaxed"
+            placeholder="e.g. Analyze sales_q3.csv and explain why revenue dropped last quarter"
+            rows={3}
+            className="block w-full resize-none bg-transparent px-5 pt-5 pb-2 text-[15px] leading-relaxed text-zinc-100 placeholder:text-zinc-500 focus:outline-none"
           />
-          <div className="absolute right-3 bottom-3 hidden sm:flex items-center gap-1.5 text-[11px] font-mono text-zinc-500 pointer-events-none">
-            <span className="px-1.5 py-0.5 rounded bg-surface-200 border border-white/[0.05]">⌘/Ctrl</span>
-            <span className="px-1.5 py-0.5 rounded bg-surface-200 border border-white/[0.05]">↵</span>
-            <span className="text-[10px]">to execute</span>
-          </div>
-        </div>
 
-        {/* Target Tools Selection Chips */}
-        <div>
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-[11px] uppercase font-mono tracking-wider text-zinc-400">
-              Target Tools (Optional Constraint)
-            </span>
-            {selectedTools.length > 0 && (
-              <button
-                type="button"
-                onClick={() => setSelectedTools([])}
-                className="text-[10px] font-mono text-zinc-500 hover:text-zinc-300 transition"
-              >
-                Clear all ({selectedTools.length})
-              </button>
-            )}
+          {selectedTools.length > 0 && !showOptions && (
+            <div className="px-5 pb-1 flex flex-wrap gap-1.5">
+              {selectedTools.map((id) => {
+                const t = TOOLS.find((x) => x.id === id);
+                return (
+                  <span
+                    key={id}
+                    className="inline-flex items-center gap-1 rounded-md bg-indigo-500/10 px-2 py-0.5 text-xs text-indigo-300"
+                  >
+                    {t?.label || id}
+                  </span>
+                );
+              })}
+            </div>
+          )}
+
+          <div className="flex items-center justify-between gap-3 px-3 py-3">
+            <button
+              type="button"
+              onClick={() => setShowOptions((v) => !v)}
+              aria-expanded={showOptions}
+              className={cn(
+                "inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg text-xs transition-colors",
+                showOptions ? "bg-surface-200 text-zinc-100" : "text-zinc-400 hover:text-zinc-100 hover:bg-surface-200"
+              )}
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5" />
+              Options
+              {(selectedTools.length > 0 || requireApproval) && (
+                <span className="ml-0.5 w-1.5 h-1.5 rounded-full bg-indigo-400" />
+              )}
+            </button>
+
+            <div className="flex items-center gap-3">
+              <span className="hidden sm:inline text-2xs text-zinc-500">
+                <kbd className="font-sans">Ctrl</kbd> + <kbd className="font-sans">Enter</kbd>
+              </span>
+              <Button type="submit" variant="primary" disabled={!goal.trim()} icon={ArrowUp}>
+                Run task
+              </Button>
+            </div>
           </div>
-          <div className="flex flex-wrap gap-2">
-            {AVAILABLE_TOOLS.map((t) => {
-              const active = selectedTools.includes(t.id);
-              return (
-                <button
-                  type="button"
-                  key={t.id}
-                  onClick={() => toggleTool(t.id)}
-                  className={cn(
-                    "px-3 py-1.5 rounded-lg text-xs font-mono transition-all border flex items-center gap-1.5",
-                    active
-                      ? "bg-indigo-600/30 border-indigo-500 text-indigo-300 shadow-sm shadow-indigo-600/20"
-                      : "bg-[#111420]/60 border-white/[0.06] text-zinc-400 hover:text-zinc-200 hover:border-white/[0.12]"
+
+          {showOptions && (
+            <div className="border-t border-surface-border px-5 py-4 space-y-4 animate-fade-in">
+              <div>
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-medium text-zinc-300">Tools to prefer</span>
+                  {selectedTools.length > 0 ? (
+                    <button
+                      type="button"
+                      onClick={() => setSelectedTools([])}
+                      className="text-xs text-zinc-500 hover:text-zinc-300"
+                    >
+                      Clear
+                    </button>
+                  ) : (
+                    <span className="text-xs text-zinc-500">Optional — KIRA picks automatically</span>
                   )}
-                >
-                  <span className={cn("w-1.5 h-1.5 rounded-full transition-colors", active ? "bg-cyan-400 shadow-[0_0_6px_#22d3ee]" : "bg-zinc-600")} />
-                  <span>{t.name}</span>
-                </button>
-              );
-            })}
+                </div>
+                <div className="mt-2.5 flex flex-wrap gap-1.5">
+                  {TOOLS.map((t) => {
+                    const active = selectedTools.includes(t.id);
+                    const Icon = t.icon;
+                    return (
+                      <button
+                        type="button"
+                        key={t.id}
+                        onClick={() => toggleTool(t.id)}
+                        aria-pressed={active}
+                        className={cn(
+                          "inline-flex items-center gap-1.5 h-8 px-3 rounded-lg text-xs border transition-colors",
+                          active
+                            ? "bg-indigo-500/15 border-indigo-500/40 text-indigo-200"
+                            : "border-surface-border text-zinc-400 hover:text-zinc-200 hover:bg-surface-200"
+                        )}
+                      >
+                        <Icon className="w-3.5 h-3.5" />
+                        {t.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <label className="flex items-start gap-3 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={requireApproval}
+                  onChange={(e) => setRequireApproval(e.target.checked)}
+                  className="mt-0.5 w-4 h-4 rounded border-zinc-600 bg-surface-200 accent-indigo-500"
+                />
+                <span>
+                  <span className="block text-xs font-medium text-zinc-300">Ask me before external actions</span>
+                  <span className="block text-xs text-zinc-500 mt-0.5">
+                    KIRA pauses before sending emails or changing anything outside the sandbox.
+                  </span>
+                </span>
+              </label>
+            </div>
+          )}
+        </form>
+      </section>
+
+      {/* Examples */}
+      <section className="max-w-5xl mx-auto mt-14">
+        <div className="flex items-end justify-between gap-4 mb-4">
+          <div>
+            <h2 className="text-sm font-semibold text-white">Try an example</h2>
+            <p className="text-sm text-zinc-500 mt-0.5">Each one runs end-to-end on real tools. Files and databases are bundled sample data.</p>
           </div>
         </div>
 
-        {/* Action Row */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-3 border-t border-white/[0.06]">
-          <label className="flex items-center gap-2.5 cursor-pointer text-xs text-zinc-300 group">
-            <input
-              type="checkbox"
-              checked={requireApproval}
-              onChange={(e) => setRequireApproval(e.target.checked)}
-              className="rounded bg-surface-100 border-white/[0.12] text-indigo-600 focus:ring-indigo-500 transition cursor-pointer"
-            />
-            <span className="flex items-center gap-1.5">
-              <ShieldAlert className="w-3.5 h-3.5 text-amber-400 group-hover:scale-110 transition-transform" />
-              <span>Require human approval for external actions</span>
-            </span>
-          </label>
-
-          <button
-            type="submit"
-            id="execute-goal-btn"
-            disabled={!goal.trim() || submitting}
-            className="inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-indigo-500 hover:from-indigo-500 hover:to-indigo-400 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-medium transition shadow-lg shadow-indigo-600/25 active:scale-[0.98] cursor-pointer"
-          >
-            {submitting ? (
-              <>
-                <Loader2 className="w-4 h-4 animate-spin" />
-                <span>Initializing Agent...</span>
-              </>
-            ) : (
-              <>
-                <Send className="w-3.5 h-3.5" />
-                <span>Execute Objective</span>
-              </>
-            )}
-          </button>
-        </div>
-
-        {error && (
-          <div className="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs flex items-center justify-between">
-            <span>{error}</span>
-            <button type="button" onClick={() => setError(null)} className="text-rose-400 hover:text-rose-200">×</button>
-          </div>
-        )}
-      </form>
-
-      {/* 6 Curated 1-Click Demo Scenarios */}
-      <div className="space-y-3">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <span className="text-[11px] uppercase font-mono tracking-wider text-zinc-400 font-semibold">
-              Curated 1-Click Demo Scenarios
-            </span>
-            <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-surface-200 text-zinc-400">
-              6 Ready
-            </span>
-          </div>
-          <span className="text-[10px] font-mono text-zinc-500">
-            Click 'Launch Demo' to run immediately
-          </span>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-          {DEMO_TEMPLATES.map((tpl) => {
-            const Icon = tpl.icon;
-            const isLaunchingThis = launchingDemoId === tpl.id;
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          {DEMOS.map((demo, i) => {
+            const Icon = demo.icon;
             return (
               <div
-                key={tpl.id}
-                onClick={() => handleSelectTemplate(tpl.prompt, tpl.tool)}
-                className="group relative text-left p-4 rounded-xl bg-[#0D0F17]/80 hover:bg-[#121624] border border-white/[0.06] hover:border-indigo-500/30 transition-all duration-200 cursor-pointer flex flex-col justify-between space-y-3 shadow-sm hover:shadow-md"
+                key={demo.id}
+                className={cn(
+                  "group relative flex flex-col rounded-xl border border-surface-border bg-surface-50 p-4 transition-colors hover:border-zinc-700 hover:bg-surface-100",
+                  i === 0 && "sm:col-span-2 lg:col-span-1"
+                )}
               >
-                <div>
-                  <div className="flex items-center justify-between mb-2">
-                    <div className="w-7 h-7 rounded-lg bg-surface-100 border border-white/[0.06] flex items-center justify-center text-indigo-400 group-hover:text-indigo-300 transition-colors">
-                      <Icon className="w-3.5 h-3.5" />
-                    </div>
-                    <span className={cn("text-[10px] font-mono px-2 py-0.5 rounded border", tpl.accent)}>
-                      {tpl.badge}
-                    </span>
+                <div className="flex items-start gap-3 flex-1">
+                  <div className="w-9 h-9 flex-shrink-0 rounded-lg bg-surface-200 border border-surface-border flex items-center justify-center text-zinc-300 group-hover:text-indigo-300 transition-colors">
+                    <Icon className="w-4 h-4" />
                   </div>
-                  <h4 className="text-xs font-semibold text-white mb-1 group-hover:text-indigo-200 transition-colors">
-                    {tpl.title}
-                  </h4>
-                  <p className="text-[11px] text-zinc-400 line-clamp-2 leading-relaxed">
-                    {tpl.desc}
-                  </p>
+                  <div className="min-w-0">
+                    <h3 className="text-sm font-medium text-zinc-100 flex items-center gap-2">
+                      {demo.title}
+                      {i === 0 && (
+                        <span className="inline-flex items-center gap-1 rounded bg-indigo-500/15 px-1.5 py-px text-2xs font-medium text-indigo-300">
+                          <Sparkles className="w-2.5 h-2.5" /> Popular
+                        </span>
+                      )}
+                    </h3>
+                    <p className="text-xs text-zinc-500 mt-1 leading-relaxed">{demo.description}</p>
+                  </div>
                 </div>
-
-                <div className="pt-2.5 border-t border-white/[0.04] flex items-center justify-between">
-                  <span className="text-[10px] text-zinc-500 group-hover:text-zinc-300 transition-colors">
-                    Click to inspect prompt
-                  </span>
+                <div className="mt-4 pt-3 border-t border-surface-border-subtle flex items-center justify-between gap-2">
                   <button
-                    type="button"
-                    disabled={isLaunchingThis}
-                    onClick={(e) => handleRunTemplate(tpl.id, tpl.prompt, tpl.tool, e)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600/20 hover:bg-indigo-600/40 text-indigo-300 border border-indigo-500/30 text-[10px] font-mono transition shadow-sm active:scale-95 disabled:opacity-50"
+                    onClick={() => fillExample(demo.prompt, demo.tools)}
+                    className="text-xs text-zinc-500 hover:text-zinc-200 transition-colors"
                   >
-                    {isLaunchingThis ? (
-                      <>
-                        <Loader2 className="w-3 h-3 animate-spin text-cyan-300" />
-                        <span>Launching...</span>
-                      </>
-                    ) : (
-                      <>
-                        <Play className="w-2.5 h-2.5 fill-current text-cyan-400" />
-                        <span>Launch Demo</span>
-                      </>
-                    )}
+                    Edit prompt
                   </button>
+                  <Button size="sm" variant="secondary" icon={Play} onClick={() => onRun(demo.prompt, demo.tools)}>
+                    Run
+                  </Button>
                 </div>
               </div>
             );
           })}
         </div>
-      </div>
+      </section>
+
+      {/* How it works */}
+      <section className="max-w-5xl mx-auto mt-14 mb-4">
+        <h2 className="text-sm font-semibold text-white mb-4">How it works</h2>
+        <ol className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-px rounded-xl overflow-hidden border border-surface-border bg-surface-border">
+          {STEPS.map((s, i) => {
+            const Icon = s.icon;
+            return (
+              <li key={s.title} className="bg-surface-50 p-5">
+                <div className="flex items-center gap-2 text-xs text-zinc-500">
+                  <span className="font-mono">0{i + 1}</span>
+                  <Icon className="w-3.5 h-3.5 text-indigo-400" />
+                </div>
+                <div className="mt-3 text-sm font-medium text-zinc-100">{s.title}</div>
+                <p className="mt-1 text-xs text-zinc-500 leading-relaxed">{s.text}</p>
+              </li>
+            );
+          })}
+        </ol>
+      </section>
     </div>
   );
 }

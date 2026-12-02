@@ -1,205 +1,177 @@
 "use client";
 
-import { useEffect, useState, useRef } from "react";
-import { 
-  FileText, 
-  Upload, 
-  Trash2, 
-  Layers, 
-  CheckCircle2, 
-  AlertCircle, 
-  Loader2,
-  FileSpreadsheet,
-  FileCode,
-  File
-} from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { FileCode, FileSpreadsheet, FileText, Loader2, Trash2, Upload } from "lucide-react";
 import { DocumentItem } from "@/types";
-import { formatDate } from "@/lib/utils";
+import { cn, formatRelative } from "@/lib/utils";
+import { Badge, Button, Card, CardHeader, EmptyState, ErrorBanner, PageHeader } from "@/components/ui";
+import { TaskRowSkeleton } from "@/components/TaskRow";
+
+const ACCEPT = ".pdf,.docx,.txt,.md,.csv,.json";
+
+function formatBytes(b: number) {
+  if (b < 1024) return `${b} B`;
+  if (b < 1024 * 1024) return `${(b / 1024).toFixed(1)} KB`;
+  return `${(b / 1024 / 1024).toFixed(1)} MB`;
+}
+
+function iconFor(name: string) {
+  const n = name.toLowerCase();
+  if (n.endsWith(".csv")) return FileSpreadsheet;
+  if (n.endsWith(".json")) return FileCode;
+  return FileText;
+}
 
 export function KnowledgeView() {
   const [documents, setDocuments] = useState<DocumentItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
+  const [dragging, setDragging] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const inputRef = useRef<HTMLInputElement | null>(null);
 
-  const loadDocuments = async () => {
+  const load = async () => {
     try {
       const res = await fetch("/api/documents");
-      if (res.ok) {
-        const data = await res.json();
-        setDocuments(data);
-      }
-    } catch (err: any) {
-      setError("Failed to fetch documents");
+      if (res.ok) setDocuments(await res.json());
+    } catch {
+      setError("Couldn’t load documents.");
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    loadDocuments();
+    load();
   }, []);
 
-  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+  const upload = async (file?: File) => {
     if (!file) return;
-
     setUploading(true);
     setError(null);
-    const formData = new FormData();
-    formData.append("file", file);
-
+    const form = new FormData();
+    form.append("file", file);
     try {
-      const res = await fetch("/api/documents/upload", {
-        method: "POST",
-        body: formData,
-      });
+      const res = await fetch("/api/documents/upload", { method: "POST", body: form });
       if (!res.ok) {
-        const err = await res.json();
+        const err = await res.json().catch(() => ({}));
         throw new Error(err.detail || "Upload failed");
       }
-      await loadDocuments();
+      await load();
     } catch (err: any) {
-      setError(err.message || "Failed to upload document");
+      setError(err.message || "Upload failed");
     } finally {
       setUploading(false);
-      if (fileInputRef.current) fileInputRef.current.value = "";
+      if (inputRef.current) inputRef.current.value = "";
     }
   };
 
-  const handleDelete = async (docId: string) => {
+  const remove = async (id: string) => {
     try {
-      await fetch(`/api/documents/${docId}`, { method: "DELETE" });
-      setDocuments((prev) => prev.filter((d) => d.id !== docId));
+      await fetch(`/api/documents/${id}`, { method: "DELETE" });
+      setDocuments((prev) => prev.filter((d) => d.id !== id));
     } catch (err) {
       console.error("Delete failed", err);
     }
   };
 
-  const getFormatIcon = (filename: string) => {
-    const lower = filename.toLowerCase();
-    if (lower.endsWith(".csv")) return FileSpreadsheet;
-    if (lower.endsWith(".json")) return FileCode;
-    return FileText;
-  };
-
   return (
-    <div className="max-w-6xl mx-auto w-full py-3 sm:py-6 space-y-5 sm:space-y-8">
-      <div>
-        <h2 className="text-xl sm:text-2xl font-bold text-white tracking-tight">RAGForge Knowledge Center</h2>
-        <p className="text-zinc-400 text-xs mt-1">
-          Upload and index institutional documents, financial filings, and datasets for grounded semantic retrieval.
+    <div className="space-y-8 animate-fade-in">
+      <PageHeader
+        title="Documents"
+        description="Upload files KIRA can search when answering. Answers cite the exact passage and page they came from."
+      />
+
+      <input
+        ref={inputRef}
+        type="file"
+        accept={ACCEPT}
+        className="hidden"
+        onChange={(e) => upload(e.target.files?.[0])}
+      />
+
+      <div
+        onDragOver={(e) => {
+          e.preventDefault();
+          setDragging(true);
+        }}
+        onDragLeave={() => setDragging(false)}
+        onDrop={(e) => {
+          e.preventDefault();
+          setDragging(false);
+          upload(e.dataTransfer.files?.[0]);
+        }}
+        className={cn(
+          "rounded-xl border border-dashed px-6 py-10 text-center transition-colors",
+          dragging ? "border-indigo-500/60 bg-indigo-500/5" : "border-zinc-700/70 bg-surface-50/50"
+        )}
+      >
+        <div className="w-10 h-10 mx-auto rounded-full bg-surface-200 border border-surface-border flex items-center justify-center text-zinc-400">
+          {uploading ? <Loader2 className="w-5 h-5 animate-spin" /> : <Upload className="w-5 h-5" />}
+        </div>
+        <p className="mt-4 text-sm text-zinc-200">
+          {uploading ? "Indexing your document…" : "Drag a file here, or"}
+          {!uploading && (
+            <button onClick={() => inputRef.current?.click()} className="ml-1 text-indigo-300 hover:text-indigo-200 font-medium">
+              browse
+            </button>
+          )}
         </p>
+        <p className="mt-1 text-xs text-zinc-500">PDF, DOCX, TXT, Markdown, CSV or JSON · up to 25 MB</p>
       </div>
 
-      {/* Upload Dropzone */}
-      <div className="glass-panel p-5 sm:p-8 rounded-2xl border-dashed border-surface-border text-center space-y-4">
-        <div className="w-12 h-12 rounded-xl bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 mx-auto flex items-center justify-center">
-          <Upload className="w-6 h-6" />
-        </div>
-        <div>
-          <h4 className="text-sm font-semibold text-white mb-1">Upload New Document to Knowledge Base</h4>
-          <p className="text-xs text-zinc-400">
-            Supported formats: PDF, DOCX, TXT, Markdown, CSV, JSON (Up to 25MB)
-          </p>
-        </div>
-        <div>
-          <input
-            type="file"
-            ref={fileInputRef}
-            onChange={handleFileUpload}
-            className="hidden"
-            accept=".pdf,.docx,.txt,.md,.csv,.json"
+      {error && <ErrorBanner message={error} onDismiss={() => setError(null)} />}
+
+      <Card>
+        <CardHeader
+          title="Indexed documents"
+          action={<span className="text-xs text-zinc-500">{documents.length} files</span>}
+        />
+        {loading ? (
+          <TaskRowSkeleton rows={3} />
+        ) : documents.length === 0 ? (
+          <EmptyState
+            icon={FileText}
+            title="No documents yet"
+            description="Upload a file above and KIRA will be able to answer questions about it."
+            action={
+              <Button size="sm" icon={Upload} onClick={() => inputRef.current?.click()}>
+                Upload a file
+              </Button>
+            }
           />
-          <button
-            onClick={() => fileInputRef.current?.click()}
-            disabled={uploading}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-xs font-medium transition shadow-md shadow-indigo-600/20"
-          >
-            {uploading ? (
-              <>
-                <Loader2 className="w-4 h-4 animate-spin" />
-                <span>Indexing Document...</span>
-              </>
-            ) : (
-              <>
-                <Upload className="w-4 h-4" />
-                <span>Select Document</span>
-              </>
-            )}
-          </button>
-        </div>
-        {error && (
-          <div className="p-3 rounded-lg bg-rose-500/10 border border-rose-500/20 text-rose-400 text-xs inline-block">
-            {error}
-          </div>
-        )}
-      </div>
-
-      {/* Indexed Documents Table */}
-      <div className="glass-panel p-4 sm:p-6 rounded-2xl space-y-4">
-        <div className="flex items-center justify-between pb-3 border-b border-surface-border">
-          <h3 className="text-sm font-semibold text-white">Indexed Documents</h3>
-          <span className="text-xs font-mono text-zinc-400">{documents.length} files</span>
-        </div>
-
-        {documents.length > 0 ? (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead>
-                <tr className="text-zinc-500 font-mono text-[10px] uppercase border-b border-surface-border">
-                  <th className="pb-3 font-semibold">Document</th>
-                  <th className="pb-3 font-semibold">Format</th>
-                  <th className="pb-3 font-semibold">Size</th>
-                  <th className="pb-3 font-semibold">Status</th>
-                  <th className="pb-3 font-semibold">Uploaded</th>
-                  <th className="pb-3 font-semibold text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-surface-border/60">
-                {documents.map((doc) => {
-                  const Icon = getFormatIcon(doc.original_filename);
-                  return (
-                    <tr key={doc.id} className="hover:bg-surface-100/40 transition">
-                      <td className="py-3 pr-4 flex items-center gap-2.5 font-medium text-white">
-                        <Icon className="w-4 h-4 text-indigo-400 flex-shrink-0" />
-                        <span className="truncate max-w-xs">{doc.original_filename}</span>
-                      </td>
-                      <td className="py-3 text-zinc-400 uppercase font-mono text-[10px]">
-                        {doc.original_filename.split(".").pop()}
-                      </td>
-                      <td className="py-3 text-zinc-400 font-mono text-[10px]">
-                        {(doc.file_size_bytes / 1024).toFixed(1)} KB
-                      </td>
-                      <td className="py-3">
-                        <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                          {doc.status}
-                        </span>
-                      </td>
-                      <td className="py-3 text-zinc-500 font-mono text-[10px]">
-                        {formatDate(doc.created_at)}
-                      </td>
-                      <td className="py-3 text-right">
-                        <button
-                          onClick={() => handleDelete(doc.id)}
-                          className="text-zinc-500 hover:text-rose-400 transition p-1"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
         ) : (
-          <div className="py-8 text-center text-xs text-zinc-500">
-            No documents indexed yet. Upload a file above to enable RAGForge semantic retrieval.
-          </div>
+          <ul className="divide-y divide-surface-border-subtle">
+            {documents.map((doc) => {
+              const Icon = iconFor(doc.original_filename);
+              const ext = doc.original_filename.split(".").pop()?.toUpperCase();
+              return (
+                <li key={doc.id} className="group flex items-center gap-4 px-5 py-3.5">
+                  <div className="w-8 h-8 rounded-md bg-surface-200 flex items-center justify-center text-zinc-400 flex-shrink-0">
+                    <Icon className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm text-zinc-100 truncate">{doc.original_filename}</p>
+                    <p className="text-xs text-zinc-500 mt-0.5">
+                      {ext} · {formatBytes(doc.file_size_bytes)} · {doc.chunk_count} chunks · {formatRelative(doc.created_at)}
+                    </p>
+                  </div>
+                  <Badge tone={doc.status?.toUpperCase() === "FAILED" ? "red" : "green"} className="capitalize">
+                    {doc.status?.toLowerCase()}
+                  </Badge>
+                  <button
+                    onClick={() => remove(doc.id)}
+                    className="p-1.5 rounded-md text-zinc-600 hover:text-rose-400 hover:bg-rose-500/10 transition-colors"
+                    aria-label={`Delete ${doc.original_filename}`}
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
         )}
-      </div>
+      </Card>
     </div>
   );
 }

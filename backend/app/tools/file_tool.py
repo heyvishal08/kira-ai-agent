@@ -44,26 +44,21 @@ class FileAnalysisTool(BaseTool):
                 if matches:
                     path = matches[0]
 
-        if not path.exists():
-            # Provide sample mock inspection if file isn't physically uploaded during demo test
-            return ToolResultSchema(
-                tool_name=self.name,
-                status="success",
-                output={
-                    "file_name": path.name or "sales_q3.csv",
-                    "file_format": "CSV",
-                    "rows": 1250,
-                    "columns": ["date", "region", "product_category", "revenue", "units_sold"],
-                    "missing_values": 0,
-                    "summary": "1,250 transaction records across 4 regions with zero missing values.",
-                },
-                evidence_extracted=[{
-                    "source_type": "document",
-                    "title": path.name or "sales_q3.csv",
-                    "snippet": "CSV dataset inspected: 1,250 rows, 5 columns ('date', 'region', 'product_category', 'revenue', 'units_sold').",
-                    "confidence_score": 1.0,
-                }],
-            )
+        if not path.exists() or not raw_path:
+            from backend.app.services.sample_data import SALES_CSV, ensure_sample_files, resolve_dataset
+            if raw_path:
+                found = resolve_dataset(raw_path)
+            else:
+                # No file named in the request: inspect the bundled sample dataset.
+                ensure_sample_files()
+                found = resolve_dataset(SALES_CSV)
+            if found is None:
+                return ToolResultSchema(
+                    tool_name=self.name,
+                    status="failed",
+                    error=f"File '{raw_path or '(none given)'}' was not found. Upload it on the Documents page first.",
+                )
+            path = found
 
         suffix = path.suffix.lower()
         evidence = []
@@ -82,7 +77,7 @@ class FileAnalysisTool(BaseTool):
                 }
                 evidence.append({
                     "source_type": "document",
-                    "title": path.name,
+                    "title": path.name + (" (bundled sample data)" if path.name == "sales_q3.csv" else ""),
                     "snippet": f"Dataset {path.name} contains {len(df)} rows across {len(df.columns)} columns: {', '.join(df.columns[:6])}.",
                     "confidence_score": 1.0,
                 })
@@ -99,7 +94,7 @@ class FileAnalysisTool(BaseTool):
                 }
                 evidence.append({
                     "source_type": "document",
-                    "title": path.name,
+                    "title": path.name + (" (bundled sample data)" if path.name == "sales_q3.csv" else ""),
                     "snippet": f"JSON data structure loaded with {stats['item_count']} entries.",
                     "confidence_score": 1.0,
                 })

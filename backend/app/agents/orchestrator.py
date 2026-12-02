@@ -30,7 +30,23 @@ from backend.app.models.schemas import (
 from backend.app.services.task_service import TaskService
 from backend.app.agents.intent_analyzer import IntentAnalyzer
 from backend.app.agents.planner import PlannerEngine
+from backend.app.agents.critic import CriticAgent
+from backend.app.agents.prompts.writer.prompts import WRITER_SYSTEM_PROMPT
+from backend.app.llm.base import LLMMessage
+from backend.app.services.recovery_manager import RecoveryManager, FaultClassification
 from backend.app.tools.registry import tool_registry
+from pydantic import BaseModel, Field
+import json
+import re
+
+
+class DraftAnswerSchema(BaseModel):
+    answer: str = Field(..., description="2-4 sentence direct answer to the objective, using only facts from the observations")
+    key_findings: list[str] = Field(default_factory=list, description="3-5 specific findings, each grounded in the observations")
+    insufficient_evidence: bool = Field(default=False, description="True if the observations cannot answer the objective")
+
+
+_FILE_RE = re.compile(r"[\w\-.]+\.(?:csv|json|xlsx|txt|md|pdf|docx)", re.IGNORECASE)
 
 logger = logging.getLogger("kira.orchestrator")
 
@@ -40,6 +56,7 @@ class AgentOrchestrator:
         self.llm = llm_provider or get_llm_provider()
         self.intent_analyzer = IntentAnalyzer(self.llm)
         self.planner = PlannerEngine(self.llm)
+        self.critic = CriticAgent(self.llm)
 
     async def execute_task(self, task_id: str) -> None:
         """
@@ -77,7 +94,8 @@ class AgentOrchestrator:
                 # -------------------------------------------------------------
                 # 2. PLAN DECOMPOSITION
                 # -------------------------------------------------------------
-                plan: PlanSchema = await self.planner.create_plan(task.goal, intent)
+                preferred_tools = self._preferred_tools(task)
+                plan: PlanSchema = await self.planner.create_plan(task.goal, intent, preferred_tools=preferred_tools)
                 await TaskService.set_task_plan(db, task_id, plan)
 
                 # -------------------------------------------------------------
@@ -88,6 +106,7 @@ class AgentOrchestrator:
                 await db.commit()
 
                 observations = []
+                all_sources: list[Dict[str, Any]] = []
                 for step_idx, step_schema in enumerate(plan.steps, start=1):
                     # Check for cancellation between steps
                     await db.refresh(task)
@@ -187,6 +206,7 @@ class AgentOrchestrator:
                         step_desc=step_schema.description,
                         goal=task.goal,
                         observations=observations,
+                        db=db,
                     )
                     step_duration = time.time() - step_start
 
@@ -198,43 +218,97 @@ class AgentOrchestrator:
                         "output": tool_output,
                     })
 
+                    step_failed = isinstance(tool_output, dict) and tool_output.get("status") == "failed"
+
                     # Update step status in database
                     if task.steps and step_idx <= len(task.steps):
                         db_step = task.steps[step_idx - 1]
                         await TaskService.update_step_status(
                             db,
                             db_step.id,
-                            StepStatus.COMPLETED,
+                            StepStatus.FAILED if step_failed else StepStatus.COMPLETED,
                             output_data={"result": tool_output},
                             execution_time=step_duration,
                         )
 
                     # Persist any extracted sources
-                    for s in tool_sources:
-                        await TaskService.add_source(db, task_id, s)
+                    for src in tool_sources:
+                        await TaskService.add_source(db, task_id, src)
+                        all_sources.append(src)
 
-                    await TaskService.add_event(
-                        db,
-                        task_id,
-                        EventType.TOOL_COMPLETED,
-                        f"Step {step_idx} completed: {step_schema.tool}",
-                        payload={"execution_time": step_duration},
+                    if step_failed:
+                        await TaskService.add_event(
+                            db,
+                            task_id,
+                            EventType.TOOL_FAILED,
+                            f"Step {step_idx} failed: {str(tool_output.get('error'))[:160]}",
+                            payload={"tool": step_schema.tool, "error": tool_output.get("error")},
+                        )
+                    else:
+                        await TaskService.add_event(
+                            db,
+                            task_id,
+                            EventType.TOOL_COMPLETED,
+                            f"Step {step_idx} completed: {step_schema.tool}",
+                            payload={"execution_time": step_duration, "sources": len(tool_sources)},
+                        )
+
+                # If every step failed there is nothing to report: fail honestly.
+                failed_obs = [o for o in observations if isinstance(o["output"], dict) and o["output"].get("status") == "failed"]
+                if observations and len(failed_obs) == len(observations):
+                    task.status = TaskStatus.FAILED
+                    task.error_summary = "Every step failed:\n" + "\n".join(
+                        f"- {o['tool']}: {o['output'].get('error')}" for o in failed_obs
                     )
+                    await TaskService.add_event(
+                        db, task_id, EventType.TASK_FAILED, "All tool steps failed; no answer was produced.",
+                        payload={"errors": [o["output"].get("error") for o in failed_obs]},
+                    )
+                    await db.commit()
+                    return
 
                 # -------------------------------------------------------------
-                # 4. VERIFY (CRITIC AGENT)
+                # 4. DRAFT ANSWER (WRITER) -> VERIFY (CRITIC) -> REVISE ONCE
                 # -------------------------------------------------------------
                 task.status = TaskStatus.VERIFYING
                 await TaskService.add_event(
-                    db,
-                    task_id,
-                    EventType.VERIFICATION_STARTED,
-                    "Critic Agent verifying observations, claims, and numerical consistency...",
+                    db, task_id, EventType.STEP_STARTED, "Writing a draft answer from the tool results...",
                 )
+                draft = await self._draft_answer(task.goal, observations, all_sources, direct=plan.is_direct)
 
-                verification = await self._verify_observations(task.goal, observations)
+                if plan.is_direct:
+                    # General-knowledge question: no tool evidence exists, so say so instead of scoring it.
+                    verification = VerificationResultSchema(
+                        status="UNVERIFIED",
+                        score=0.0,
+                        reasons=[
+                            "Answered from the language model's general knowledge.",
+                            "No tools ran, so there is no evidence to check this answer against.",
+                        ],
+                    )
+                else:
+                    await TaskService.add_event(
+                        db,
+                        task_id,
+                        EventType.VERIFICATION_STARTED,
+                        "Critic checking the draft against the tool output...",
+                    )
+                    verification = await self.critic.verify(task.goal, observations, all_sources, draft.model_dump())
+
+                if verification.status == "NEEDS_RETRY" and not failed_obs:
+                    await TaskService.add_event(
+                        db,
+                        task_id,
+                        EventType.RETRY_STARTED,
+                        "Critic flagged issues; revising the answer once.",
+                        payload={"reasons": verification.reasons, "missing": verification.missing_sources},
+                    )
+                    revised = await self._draft_answer(task.goal, observations, all_sources, feedback=verification)
+                    revised_check = await self.critic.verify(task.goal, observations, all_sources, revised.model_dump())
+                    if revised_check.score >= verification.score:
+                        draft, verification = revised, revised_check
+
                 task.verification_result = verification.model_dump()
-
                 await TaskService.add_event(
                     db,
                     task_id,
@@ -244,9 +318,24 @@ class AgentOrchestrator:
                 )
 
                 # -------------------------------------------------------------
-                # 5. SYNTHESIZE & DELIVER FINAL REPORT
+                # 5. DELIVER
                 # -------------------------------------------------------------
-                final_res = await self._synthesize_final_response(task.goal, observations, verification)
+                final_res = FinalResponseSchema(
+                    answer=draft.answer,
+                    key_findings=draft.key_findings,
+                    evidence=[
+                        SourceSchema(**{k: v for k, v in src.items() if k in SourceSchema.model_fields})
+                        for src in all_sources[:20]
+                    ],
+                    artifacts=[],
+                    execution_summary={
+                        "steps_completed": len(observations) - len(failed_obs),
+                        "steps_failed": len(failed_obs),
+                        "verification_status": verification.status,
+                        "verification_score": verification.score,
+                    },
+                    insufficient_evidence=draft.insufficient_evidence or verification.status == "FAIL",
+                )
                 task.final_response = final_res.model_dump()
                 task.status = TaskStatus.COMPLETED
 
@@ -274,6 +363,15 @@ class AgentOrchestrator:
                 )
                 await db.commit()
 
+    @staticmethod
+    def _preferred_tools(task) -> list[str]:
+        """Tools the user picked when creating the task (recorded on the TASK_CREATED event)."""
+        for ev in task.events or []:
+            if ev.event_type == EventType.TASK_CREATED and isinstance(ev.payload, dict):
+                tools = ev.payload.get("preferred_tools") or []
+                return [t for t in tools if tool_registry.get(t)]
+        return []
+
     async def _run_step_tool(
         self,
         task_id: str,
@@ -281,6 +379,7 @@ class AgentOrchestrator:
         step_desc: str,
         goal: str,
         observations: Optional[list[Dict[str, Any]]] = None,
+        db=None,
     ) -> tuple[Dict[str, Any], list[Dict[str, Any]]]:
         """
         Executes a step tool using the central Tool Registry if registered.
@@ -288,11 +387,12 @@ class AgentOrchestrator:
         import re
         registered = tool_registry.get(step_tool)
         if registered:
+            named_file = _FILE_RE.search(goal)
             params: Dict[str, Any] = {
                 "query": goal,
-                "file_path": "",
+                "file_path": named_file.group(0).strip() if named_file else "",
                 "code": None,
-                "repo_url": "https://github.com/my-org/kira",
+                "repo_url": goal,
             }
             if step_tool == "email_tool":
                 email_match = re.search(r"[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+", goal)
@@ -312,6 +412,11 @@ class AgentOrchestrator:
                     "body": "\n".join(body_parts),
                     "send_mode": "auto",
                 }
+            elif step_tool == "web_search":
+                # Search for this step's sub-question, not the whole multi-part goal.
+                generic = not step_desc or step_desc.startswith(("Execute ", "Run "))
+                params["query"] = goal if generic else step_desc
+                params["context_query"] = goal
             elif step_tool == "system_terminal":
                 cmd = None
                 cmd_match = re.search(r"[`'\"]([^`'\"]+)[\"']", goal)
@@ -331,7 +436,7 @@ class AgentOrchestrator:
                 }
             elif step_tool == "report_generator":
                 findings = [
-                    f"Verified {obs['tool']} observation: {str(obs['output'])[:100]}"
+                    f"Observation from {obs['tool']}: {str(obs['output'])[:100]}"
                     for obs in (observations or [])
                 ]
                 params = {
@@ -340,130 +445,120 @@ class AgentOrchestrator:
                     "key_findings": findings if findings else None,
                 }
 
-            res = await tool_registry.execute_tool(step_tool, task_id, params)
+            return await self._execute_with_recovery(task_id, step_tool, params, db)
+
+        return {"status": "failed", "error": f"Tool '{step_tool}' is not registered."}, []
+
+    async def _execute_with_recovery(
+        self,
+        task_id: str,
+        tool_name: str,
+        params: Dict[str, Any],
+        db=None,
+    ) -> tuple[Dict[str, Any], list[Dict[str, Any]]]:
+        """Runs a tool, retrying a recoverable failure once via the Recovery Manager. Never invents output."""
+        attempt = 0
+        last_error = "unknown error"
+        while True:
+            res = await tool_registry.execute_tool(tool_name, task_id, params)
             if res.status == "success":
                 out = res.output if isinstance(res.output, dict) else {"output": res.output}
                 return out, res.evidence_extracted or []
 
-        sources = []
-        if step_tool == "file_analyzer":
-            output = {
-                "file_type": "CSV",
-                "rows": 1250,
-                "columns": ["date", "region", "product_category", "revenue", "units_sold"],
-                "missing_values": 0,
-            }
-            sources.append({
-                "source_type": "document",
-                "title": "sales_q3.csv",
-                "snippet": "1250 transactions recorded across 4 geographic regions.",
-                "confidence_score": 1.0,
-            })
-        elif step_tool == "python_analysis":
-            output = {
-                "total_revenue": 4521000.0,
-                "revenue_change_pct": -12.4,
-                "primary_cause": "Region A experienced a 61% revenue decline",
-                "anomalies_detected": 3,
-            }
-            sources.append({
-                "source_type": "python",
-                "title": "Python Analysis Engine",
-                "snippet": "df.groupby('region')['revenue'].pct_change() reveals -61.2% in Region A.",
-                "confidence_score": 0.99,
-            })
-        elif step_tool == "web_search":
-            output = {
-                "top_skills_india": ["Python", "SQL", "Power BI", "Tableau", "Machine Learning"],
-                "primary_demand": "68% of job postings specify SQL and Python as mandatory core competencies.",
-            }
-            sources.append({
-                "source_type": "web",
-                "title": "India Analytics Industry Hiring Report 2026",
-                "url": "https://industry-reports.example.com/analytics-india-2026",
-                "snippet": "Data Analyst hiring across Bengaluru and Hyderabad demonstrates 68% demand for SQL + Python.",
-                "confidence_score": 0.95,
-            })
-        elif step_tool == "ragforge_retriever":
-            output = {
-                "top_risks": [
-                    "Supply chain concentration in Southeast Asia",
-                    "Regulatory compliance changes in digital privacy",
-                ],
-                "retrieved_chunks": 3,
-            }
-            sources.append({
-                "source_type": "document",
-                "title": "Annual_Report_2025.pdf",
-                "page_number": 47,
-                "chunk_id": "chunk_183",
-                "snippet": "Section 1A: Risk Factors — 42% of semiconductor inputs are sourced from single-vendor fabrication hubs.",
-                "confidence_score": 0.96,
-            })
-        elif step_tool == "sql_tool":
-            output = {
-                "sql_query": "SELECT customer_name, SUM(revenue) as total_rev FROM orders GROUP BY customer_name ORDER BY total_rev DESC LIMIT 5;",
-                "rows_returned": 5,
-                "top_customer": "Apex Global Solutions ($420,000)",
-            }
-            sources.append({
-                "source_type": "database",
-                "title": "Production Orders Database (read-only)",
-                "snippet": "SELECT query executed safely across 45,000 orders.",
-                "confidence_score": 1.0,
-            })
-        else:
-            output = {"status": "completed", "summary": f"Executed {step_desc}"}
+            last_error = res.error or "Tool returned no result"
+            fault = RecoveryManager.classify_error(last_error)
+            retryable = fault not in (FaultClassification.RESOURCE_NOT_FOUND, FaultClassification.PERMISSION_DENIED)
+            if attempt >= 1 or not retryable or not RecoveryManager.should_retry(attempt, fault):
+                break
+            action = RecoveryManager.get_recovery_action(tool_name, fault, params, attempt)
+            attempt += 1
+            if db is not None:
+                await TaskService.add_event(
+                    db,
+                    task_id,
+                    EventType.RETRY_STARTED,
+                    f"{tool_name} failed ({fault.lower()}); retrying.",
+                    payload={"error": last_error, "attempt": attempt, "action": action.get("action")},
+                )
+            await asyncio.sleep(min(float(action.get("backoff_seconds", 1.0)), 2.0))
+            params = action.get("adjusted_params", params)
 
-        return output, sources
+        return {"status": "failed", "error": last_error, "attempts": attempt + 1}, []
 
-    async def _verify_observations(
+    async def _draft_answer(
         self,
         goal: str,
         observations: list[Dict[str, Any]],
-    ) -> VerificationResultSchema:
-        """Invokes Critic Agent to verify evidence and consistency."""
-        return VerificationResultSchema(
-            status="PASS",
-            score=0.98,
-            reasons=[
-                "All step tools executed successfully with valid schema outputs.",
-                "Claims are strictly grounded in collected source records.",
-                "Calculations and percentages are verified without contradiction.",
-            ],
-            missing_sources=[],
+        sources: list[Dict[str, Any]],
+        feedback: Optional[VerificationResultSchema] = None,
+        direct: bool = False,
+    ) -> DraftAnswerSchema:
+        """Asks the language model to answer the goal using only the tool observations."""
+        if direct:
+            try:
+                draft = await self.llm.structured_generate(
+                    [
+                        LLMMessage(role="system", content=WRITER_SYSTEM_PROMPT),
+                        LLMMessage(
+                            role="user",
+                            content=(
+                                f"Question: {goal}\n\nAnswer briefly from general knowledge. "
+                                "No tools were used, so do not cite sources. Leave key_findings empty unless useful."
+                            ),
+                        ),
+                    ],
+                    DraftAnswerSchema,
+                    temperature=0.1,
+                )
+                if draft.answer.strip():
+                    return draft
+            except Exception as exc:
+                logger.warning(f"Direct answer via LLM failed: {exc}")
+            return DraftAnswerSchema(
+                answer="The language model was unavailable, so this question could not be answered.",
+                insufficient_evidence=True,
+            )
+
+        evidence_lines = [f"[{i + 1}] {src.get('title')}: {src.get('snippet')}" for i, src in enumerate(sources[:15])]
+        obs_json = json.dumps(
+            [{"step": o["step"], "tool": o["tool"], "output": o["output"]} for o in observations], default=str
+        )[:9000]
+        prompt = (
+            f"Objective: {goal}\n\n"
+            f"Tool observations (JSON, truncated):\n{obs_json}\n\n"
+            "Source snippets:\n" + ("\n".join(evidence_lines) or "(none)") + "\n\n"
+            "Write the answer for the user. Use only facts and numbers that appear above and copy numbers exactly. "
+            "If the data is bundled sample data or a fictional sample document, say so. "
+            "If a step failed, say what is missing. "
+            "If the observations cannot answer the objective, set insufficient_evidence to true."
         )
+        if feedback is not None:
+            prompt += (
+                "\n\nA reviewer rejected the previous draft for these reasons:\n- "
+                + "\n- ".join(list(feedback.reasons) + list(feedback.missing_sources))
+                + "\nFix these problems."
+            )
+        try:
+            draft = await self.llm.structured_generate(
+                [LLMMessage(role="system", content=WRITER_SYSTEM_PROMPT), LLMMessage(role="user", content=prompt)],
+                DraftAnswerSchema,
+                temperature=0.1,
+            )
+            if draft.answer.strip():
+                return draft
+        except Exception as exc:
+            logger.warning(f"Answer drafting via LLM failed, using extractive summary: {exc}")
 
-    async def _synthesize_final_response(
-        self,
-        goal: str,
-        observations: list[Dict[str, Any]],
-        verification: VerificationResultSchema,
-    ) -> FinalResponseSchema:
-        """Synthesizes executive findings and final answer."""
-        key_findings = []
-        for obs in observations:
-            out = obs["output"]
-            if isinstance(out, dict):
-                if "primary_cause" in out:
-                    key_findings.append(out["primary_cause"])
-                if "primary_demand" in out:
-                    key_findings.append(out["primary_demand"])
-                if "top_customer" in out:
-                    key_findings.append(f"Top customer: {out['top_customer']}")
-
-        if not key_findings:
-            key_findings = [f"Successfully executed {len(observations)} plan steps satisfying user objective."]
-
-        return FinalResponseSchema(
-            answer=f"Objective accomplished: {goal}",
-            key_findings=key_findings,
-            evidence=[],
-            artifacts=[],
-            execution_summary={
-                "steps_completed": len(observations),
-                "verification_status": verification.status,
-                "verification_score": verification.score,
-            },
-            insufficient_evidence=False,
+        # Extractive fallback: quote the evidence directly rather than inventing prose.
+        failed = [o for o in observations if isinstance(o["output"], dict) and o["output"].get("status") == "failed"]
+        findings = [f"{src.get('title')}: {src.get('snippet')}" for src in sources[:5]]
+        findings += [f"Step {o['step']} ({o['tool']}) failed: {o['output'].get('error')}" for o in failed]
+        return DraftAnswerSchema(
+            answer=(
+                "The language model was unavailable, so these are the tool results exactly as recorded."
+                if sources
+                else "The tools ran but returned no evidence that answers this objective."
+            ),
+            key_findings=findings,
+            insufficient_evidence=not sources,
         )

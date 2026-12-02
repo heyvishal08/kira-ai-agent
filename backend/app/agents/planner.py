@@ -50,8 +50,12 @@ class PlannerEngine:
                 content=(
                     f"User Objective: {goal}\n"
                     f"Detected Category: {intent.category}\n"
-                    f"Recommended Initial Tools: {', '.join(preferred_tools or intent.suggested_tools)}\n\n"
-                    f"Decompose this into a minimal, sufficient, ordered execution plan."
+                    + (
+                        f"The user selected these tools; the plan MUST use them: {', '.join(preferred_tools)}\n\n"
+                        if preferred_tools
+                        else f"Recommended Initial Tools: {', '.join(intent.suggested_tools)}\n\n"
+                    )
+                    + "Decompose this into a minimal, sufficient, ordered execution plan."
                 ),
             ),
         ]
@@ -77,6 +81,22 @@ class PlannerEngine:
                 steps=steps,
                 rationale="Fallback deterministic plan generated due to LLM structured output error.",
             )
+
+        # Honour the user's tool selection: add any selected tool the model left out.
+        if preferred_tools:
+            used = {s.tool for s in plan.steps}
+            missing = [t for t in preferred_tools if t not in used]
+            if missing:
+                report_steps = [s for s in plan.steps if s.tool == "report_generator"]
+                other_steps = [s for s in plan.steps if s.tool != "report_generator" and s.tool in preferred_tools]
+                added = [
+                    PlanStepSchema(id=0, description=f"Run {t} for: {goal[:120]}", tool=t)
+                    for t in missing
+                    if t != "report_generator"
+                ]
+                if "report_generator" in missing and not report_steps:
+                    report_steps = [PlanStepSchema(id=0, description="Compile findings into a report", tool="report_generator")]
+                plan.steps = added + other_steps + report_steps
 
         # Enforce safety limits
         if len(plan.steps) > settings.MAX_AGENT_STEPS:

@@ -43,6 +43,14 @@ class RAGForgeTool(BaseTool):
                 document_ids=doc_ids,
             )
 
+        if not chunks:
+            return ToolResultSchema(
+                tool_name=self.name,
+                status="failed",
+                error="No indexed documents to search. Upload a document on the Documents page first.",
+                output={"query": query, "retrieved_count": 0, "citations": [], "chunks": []},
+            )
+
         evidence = []
         for c in chunks:
             evidence.append({

@@ -1,159 +1,231 @@
 "use client";
 
 import { useState } from "react";
-import { 
-  LayoutDashboard, 
-  PlusCircle, 
-  ListTodo, 
-  FileText, 
-  Wrench, 
-  FlaskConical, 
-  Settings, 
+import {
+  BookOpen,
   Bot,
-  ShieldCheck,
-  ChevronRight,
+  ExternalLink,
+  FileText,
+  FlaskConical,
+  Github,
+  History,
+  LayoutDashboard,
   Menu,
-  X
+  Plus,
+  Wrench,
+  X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { REPO_URL } from "@/lib/catalog";
+
+export type TabId = "composer" | "execution" | "dashboard" | "tasks" | "knowledge" | "tools" | "evaluations";
 
 interface SidebarProps {
   activeTab: string;
-  setActiveTab: (tab: string) => void;
-  systemStatus?: string;
+  setActiveTab: (tab: TabId) => void;
+  onOpenTour: () => void;
+  health?: any;
 }
 
-export function Sidebar({ activeTab, setActiveTab, systemStatus = "healthy" }: SidebarProps) {
+const NAV_GROUPS: { label: string; items: { id: TabId; label: string; icon: any }[] }[] = [
+  {
+    label: "Workspace",
+    items: [
+      { id: "dashboard", label: "Overview", icon: LayoutDashboard },
+      { id: "tasks", label: "History", icon: History },
+    ],
+  },
+  {
+    label: "Resources",
+    items: [
+      { id: "knowledge", label: "Documents", icon: FileText },
+      { id: "tools", label: "Tools", icon: Wrench },
+      { id: "evaluations", label: "Benchmarks", icon: FlaskConical },
+    ],
+  },
+];
+
+export function Sidebar({ activeTab, setActiveTab, onOpenTour, health }: SidebarProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
 
-  const navItems = [
-    { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
-    { id: "composer", label: "New Task", icon: PlusCircle, highlight: true },
-    { id: "tasks", label: "Task History", icon: ListTodo },
-    { id: "knowledge", label: "Knowledge Base", icon: FileText },
-    { id: "tools", label: "Tool Catalog", icon: Wrench },
-    { id: "evaluations", label: "Evaluations", icon: FlaskConical },
-  ];
-
-  const handleTabClick = (tabId: string) => {
-    setActiveTab(tabId);
+  const go = (id: TabId) => {
+    setActiveTab(id);
     setMobileOpen(false);
   };
 
-  const sidebarContent = (
-    <>
-      <div>
-        {/* Brand Header */}
-        <div className="flex items-center gap-3 px-2 py-3 mb-6">
-          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-cyan-500 flex items-center justify-center shadow-lg shadow-indigo-500/20 flex-shrink-0">
-            <Bot className="w-5 h-5 text-white" />
-          </div>
-          <div>
-            <div className="flex items-center gap-1.5">
-              <span className="font-bold text-base tracking-wider text-white">KIRA</span>
-              <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
-                CORE
-              </span>
-            </div>
-            <p className="text-[11px] text-zinc-400">Autonomous AI Task Agent</p>
-          </div>
+  const healthy = !health || health.status === "healthy";
+  const online = !!health;
+
+  const content = (
+    <div className="flex flex-col h-full">
+      {/* Brand */}
+      <div className="flex items-center gap-2.5 px-2 h-14">
+        <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-indigo-500 to-violet-600 flex items-center justify-center shadow-sm">
+          <Bot className="w-[18px] h-[18px] text-white" strokeWidth={2.25} />
         </div>
-
-        {/* Navigation */}
-        <nav className="space-y-1">
-          {navItems.map((item) => {
-            const Icon = item.icon;
-            const isActive = activeTab === item.id;
-            return (
-              <button
-                key={item.id}
-                onClick={() => handleTabClick(item.id)}
-                className={cn(
-                  "w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-medium transition-all group",
-                  isActive
-                    ? "bg-indigo-600 text-white shadow-md shadow-indigo-600/25"
-                    : item.highlight
-                    ? "bg-surface-100 hover:bg-surface-200 text-indigo-300 border border-indigo-500/20"
-                    : "text-zinc-400 hover:text-zinc-200 hover:bg-surface-100"
-                )}
-              >
-                <div className="flex items-center gap-2.5">
-                  <Icon className={cn("w-4 h-4", isActive ? "text-white" : "text-zinc-400 group-hover:text-zinc-200")} />
-                  <span>{item.label}</span>
-                </div>
-                {isActive && <ChevronRight className="w-3.5 h-3.5 opacity-80" />}
-              </button>
-            );
-          })}
-        </nav>
-      </div>
-
-      {/* Bottom Telemetry Pill */}
-      <div className="pt-4 border-t border-surface-border">
-        <div className="p-3 rounded-xl bg-surface-100/60 border border-surface-border text-xs">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-[10px] uppercase font-mono tracking-wider text-zinc-400">Engine State</span>
-            <div className="flex items-center gap-1.5">
-              <span
-                className={cn(
-                  "w-2 h-2 rounded-full",
-                  systemStatus === "healthy" ? "bg-emerald-400 shadow-[0_0_6px_#34d399]" : "bg-amber-400"
-                )}
-              />
-              <span className="text-[10px] font-mono text-zinc-300">
-                {systemStatus.toUpperCase()}
-              </span>
-            </div>
-          </div>
-          <div className="text-[11px] text-zinc-400 flex items-center gap-1.5">
-            <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
-            <span>Sandbox & Critic Active</span>
-          </div>
+        <div className="leading-tight">
+          <div className="text-sm font-semibold text-white tracking-tight">KIRA</div>
+          <div className="text-2xs text-zinc-500">Autonomous task agent</div>
         </div>
       </div>
-    </>
+
+      {/* Primary action */}
+      <button
+        onClick={() => go("composer")}
+        className={cn(
+          "mt-3 w-full h-9 rounded-lg flex items-center gap-2 px-3 text-sm font-medium transition-colors",
+          activeTab === "composer"
+            ? "bg-indigo-500 text-white"
+            : "bg-surface-200 text-zinc-100 hover:bg-surface-300 border border-surface-border"
+        )}
+      >
+        <Plus className="w-4 h-4" />
+        New task
+      </button>
+
+      {/* Nav */}
+      <nav className="mt-6 space-y-6 flex-1">
+        {NAV_GROUPS.map((group) => (
+          <div key={group.label}>
+            <div className="px-3 mb-1.5 text-2xs font-medium text-zinc-500">{group.label}</div>
+            <div className="space-y-0.5">
+              {group.items.map((item) => {
+                const Icon = item.icon;
+                const active = activeTab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    onClick={() => go(item.id)}
+                    aria-current={active ? "page" : undefined}
+                    className={cn(
+                      "w-full h-8 flex items-center gap-2.5 px-3 rounded-md text-sm transition-colors",
+                      active
+                        ? "bg-surface-200 text-white"
+                        : "text-zinc-400 hover:text-zinc-100 hover:bg-surface-100"
+                    )}
+                  >
+                    <Icon className={cn("w-4 h-4", active ? "text-indigo-400" : "text-zinc-500")} />
+                    {item.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ))}
+
+        <div>
+          <div className="px-3 mb-1.5 text-2xs font-medium text-zinc-500">Learn</div>
+          <div className="space-y-0.5">
+            <button
+              onClick={() => {
+                onOpenTour();
+                setMobileOpen(false);
+              }}
+              className="w-full h-8 flex items-center gap-2.5 px-3 rounded-md text-sm text-zinc-400 hover:text-zinc-100 hover:bg-surface-100 transition-colors"
+            >
+              <BookOpen className="w-4 h-4 text-zinc-500" />
+              How it works
+            </button>
+            <a
+              href="/api/docs"
+              target="_blank"
+              rel="noreferrer"
+              className="w-full h-8 flex items-center gap-2.5 px-3 rounded-md text-sm text-zinc-400 hover:text-zinc-100 hover:bg-surface-100 transition-colors"
+            >
+              <ExternalLink className="w-4 h-4 text-zinc-500" />
+              API reference
+            </a>
+            <a
+              href={REPO_URL}
+              target="_blank"
+              rel="noreferrer"
+              className="w-full h-8 flex items-center gap-2.5 px-3 rounded-md text-sm text-zinc-400 hover:text-zinc-100 hover:bg-surface-100 transition-colors"
+            >
+              <Github className="w-4 h-4 text-zinc-500" />
+              Source code
+            </a>
+          </div>
+        </div>
+      </nav>
+
+      {/* System status */}
+      <div className="mt-4 rounded-lg border border-surface-border bg-surface-100 p-3">
+        <div className="flex items-center gap-2 text-xs">
+          <span
+            className={cn(
+              "w-2 h-2 rounded-full",
+              !online ? "bg-zinc-500" : healthy ? "bg-emerald-400" : "bg-amber-400"
+            )}
+          />
+          <span className="font-medium text-zinc-200">
+            {!online ? "Connecting…" : healthy ? "All systems operational" : "Degraded"}
+          </span>
+        </div>
+        {online && (
+          <div className="mt-2 space-y-1 text-2xs text-zinc-500">
+            <div className="flex justify-between gap-2">
+              <span>Model</span>
+              <span className="font-mono text-zinc-400 truncate">{health?.llm?.model || health?.llm?.provider || "—"}</span>
+            </div>
+            <div className="flex justify-between gap-2">
+              <span>Database</span>
+              <span className="font-mono text-zinc-400">{health?.database?.dialect || "—"}</span>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
   );
 
   return (
     <>
-      {/* Mobile Hamburger Button — fixed to top-left */}
-      <button
-        onClick={() => setMobileOpen(true)}
-        className="lg:hidden fixed top-3 left-3 z-50 w-10 h-10 rounded-xl bg-surface-50/90 backdrop-blur-md border border-surface-border flex items-center justify-center text-zinc-300 hover:text-white transition shadow-lg"
-        aria-label="Open navigation"
-      >
-        <Menu className="w-5 h-5" />
-      </button>
+      {/* Mobile top bar */}
+      <div className="lg:hidden fixed top-0 inset-x-0 z-40 h-14 flex items-center justify-between px-4 border-b border-surface-border bg-background/90 backdrop-blur">
+        <button
+          onClick={() => setMobileOpen(true)}
+          className="w-9 h-9 -ml-2 rounded-lg flex items-center justify-center text-zinc-300 hover:bg-surface-200"
+          aria-label="Open navigation"
+        >
+          <Menu className="w-5 h-5" />
+        </button>
+        <div className="flex items-center gap-2">
+          <div className="w-6 h-6 rounded-md bg-gradient-to-br from-indigo-500 to-violet-600 flex items-center justify-center">
+            <Bot className="w-3.5 h-3.5 text-white" />
+          </div>
+          <span className="text-sm font-semibold text-white">KIRA</span>
+        </div>
+        <button
+          onClick={() => go("composer")}
+          className="w-9 h-9 -mr-2 rounded-lg flex items-center justify-center text-zinc-300 hover:bg-surface-200"
+          aria-label="New task"
+        >
+          <Plus className="w-5 h-5" />
+        </button>
+      </div>
 
-      {/* Mobile Overlay */}
+      {/* Mobile drawer */}
       {mobileOpen && (
-        <div
-          className="lg:hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm"
-          onClick={() => setMobileOpen(false)}
-        />
+        <div className="lg:hidden fixed inset-0 z-50 bg-black/60" onClick={() => setMobileOpen(false)} />
       )}
-
-      {/* Mobile Slide-in Sidebar */}
       <aside
         className={cn(
-          "lg:hidden fixed top-0 left-0 z-50 w-64 h-full border-r border-surface-border bg-surface-50 backdrop-blur-xl flex flex-col justify-between p-4 transform transition-transform duration-300 ease-in-out shadow-2xl",
+          "lg:hidden fixed top-0 left-0 z-50 w-72 h-full bg-surface-50 border-r border-surface-border p-3 transition-transform duration-200",
           mobileOpen ? "translate-x-0" : "-translate-x-full"
         )}
       >
-        {/* Close button for mobile */}
         <button
           onClick={() => setMobileOpen(false)}
-          className="absolute top-3 right-3 w-8 h-8 rounded-lg bg-surface-200 hover:bg-surface-300 text-zinc-400 hover:text-white flex items-center justify-center transition"
+          className="absolute top-3.5 right-3 w-8 h-8 rounded-md flex items-center justify-center text-zinc-400 hover:bg-surface-200"
           aria-label="Close navigation"
         >
           <X className="w-4 h-4" />
         </button>
-        {sidebarContent}
+        {content}
       </aside>
 
-      {/* Desktop Sidebar — hidden on mobile */}
-      <aside className="hidden lg:flex w-64 border-r border-surface-border bg-surface-50/50 backdrop-blur-xl flex-col justify-between p-4 flex-shrink-0 min-h-screen">
-        {sidebarContent}
+      {/* Desktop */}
+      <aside className="hidden lg:block w-60 flex-shrink-0 border-r border-surface-border bg-surface-50/60 p-3 h-screen sticky top-0">
+        {content}
       </aside>
     </>
   );
