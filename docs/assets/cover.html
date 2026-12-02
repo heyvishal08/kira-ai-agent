@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>KIRA cover</title>
+<!--
+  Portfolio cover for KIRA. Rendered to PNG with headless Chrome/Edge:
+    chrome --headless --hide-scrollbars --window-size=1600,900 --force-device-scale-factor=2 --screenshot=cover.png cover.html
+  The layout is vertically centred, so a 1600x840 window gives the 1200x630 social card at scale 0.75.
+-->
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 100%; height: 100%; }
+  body {
+    font-family: "Segoe UI Variable Display", "Segoe UI", Inter, system-ui, sans-serif;
+    background: #0C0C0D;
+    color: #e4e4e7;
+    overflow: hidden;
+    position: relative;
+    -webkit-font-smoothing: antialiased;
+  }
+  .grid {
+    position: absolute; inset: 0;
+    background-image:
+      linear-gradient(rgba(255,255,255,.025) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,.025) 1px, transparent 1px);
+    background-size: 56px 56px;
+    mask-image: radial-gradient(ellipse 80% 75% at 50% 45%, #000 40%, transparent 100%);
+  }
+
+  .wrap {
+    position: relative; height: 100%;
+    display: flex; align-items: center; gap: 64px;
+    padding: 0 88px 0 104px;
+  }
+
+  /* ---------- left ---------- */
+  .left { flex: 0 0 640px; }
+  .brand { display: flex; align-items: center; gap: 14px; }
+  .mark {
+    width: 52px; height: 52px; border-radius: 14px;
+    background: #fafafa;
+    display: grid; place-items: center;
+  }
+  .brand-name { font-size: 30px; font-weight: 700; letter-spacing: .08em; color: #fff; }
+  .brand-sub { font-size: 14px; color: #a1a1aa; letter-spacing: .02em; margin-top: 2px; }
+
+  h1 {
+    margin-top: 40px;
+    font-size: 66px; line-height: 1.04; font-weight: 700; letter-spacing: -.025em; color: #fafafa;
+  }
+  h1 .grad { color: #34d399; }
+  .lede { margin-top: 24px; font-size: 21px; line-height: 1.5; color: #a1a1aa; max-width: 580px; }
+
+  .stats { margin-top: 36px; display: flex; gap: 12px; }
+  .stat {
+    padding: 14px 18px; border-radius: 12px;
+    background: rgba(255,255,255,.03); border: 1px solid rgba(255,255,255,.08);
+  }
+  .stat b { display: block; font-size: 26px; color: #fff; font-weight: 700; letter-spacing: -.01em; }
+  .stat span { font-size: 13px; color: #a1a1aa; }
+
+  .stack { margin-top: 28px; display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip {
+    font-size: 14px; color: #d4d4d8; padding: 7px 12px; border-radius: 999px;
+    background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.09);
+  }
+
+  /* ---------- right: product mock ---------- */
+  .right { flex: 1; position: relative; height: 640px; }
+  .card {
+    position: absolute; border-radius: 18px;
+    background: #141416;
+    border: 1px solid rgba(255,255,255,.09);
+    box-shadow: 0 40px 80px -20px rgba(0,0,0,.8), 0 0 0 1px rgba(0,0,0,.4);
+  }
+  .main { left: 0; top: 104px; width: 640px; padding: 26px 28px; }
+  .topbar { display: flex; align-items: center; gap: 16px; }
+  .dots { display: flex; gap: 7px; }
+  .dots i { width: 11px; height: 11px; border-radius: 50%; background: #27272a; display: block; }
+  .badge {
+    display: inline-flex; align-items: center; gap: 7px;
+    font-size: 13px; font-weight: 600; padding: 6px 11px; border-radius: 999px;
+  }
+  .ok { color: #6ee7b7; background: rgba(16,185,129,.12); border: 1px solid rgba(16,185,129,.3); }
+  .prompt {
+    margin-top: 20px; font-size: 15px; color: #d4d4d8; line-height: 1.5;
+    padding: 14px 16px; border-radius: 12px; background: rgba(255,255,255,.03); border: 1px solid rgba(255,255,255,.07);
+  }
+  .prompt small { display: block; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: #71717a; margin-bottom: 5px; }
+
+  .steps { margin-top: 18px; display: flex; align-items: center; }
+  .step { display: flex; align-items: center; gap: 7px; font-size: 13px; color: #d4d4d8; }
+  .step .tick {
+    width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center;
+    background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.22);
+  }
+  .line { flex: 1; height: 1px; margin: 0 10px; background: rgba(255,255,255,.14); }
+
+  .answer { margin-top: 20px; display: flex; gap: 18px; }
+  .answer-text { flex: 1; }
+  .answer-text small { font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: #71717a; }
+  .answer-text p { margin-top: 8px; font-size: 17px; line-height: 1.5; color: #f4f4f5; }
+  .answer-text p em { font-style: normal; color: #fca5a5; font-weight: 600; }
+  .chart {
+    flex: 0 0 210px; padding: 12px 14px; border-radius: 12px;
+    background: rgba(255,255,255,.025); border: 1px solid rgba(255,255,255,.07);
+  }
+  .chart small { font-size: 11px; color: #71717a; }
+  .legend { display: flex; gap: 12px; font-size: 11px; color: #a1a1aa; margin-top: 6px; }
+  .legend i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 5px; vertical-align: 0; }
+
+  .checks { margin-top: 20px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .check { display: flex; align-items: center; gap: 9px; font-size: 13.5px; color: #d4d4d8;
+    padding: 10px 12px; border-radius: 10px; background: rgba(16,185,129,.05); border: 1px solid rgba(16,185,129,.15); }
+
+  .sources { margin-top: 16px; display: flex; gap: 8px; align-items: center; }
+  .sources small { font-size: 12px; color: #71717a; margin-right: 2px; }
+  .src { font-size: 12.5px; color: #d4d4d8; padding: 5px 10px; border-radius: 7px;
+    background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.1); font-family: "Cascadia Code", Consolas, monospace; }
+
+  /* floating activity log */
+  .log { right: -16px; top: -14px; width: 300px; padding: 16px 18px; 
+    background: #18181b; }
+  .log h4 { font-size: 12px; font-weight: 600; color: #a1a1aa; letter-spacing: .08em; text-transform: uppercase; display: flex; align-items: center; gap: 8px; }
+  .live { width: 8px; height: 8px; border-radius: 50%; background: #34d399; box-shadow: 0 0 10px #34d399; }
+  .log ul { list-style: none; margin-top: 10px; font-family: "Cascadia Code", Consolas, monospace; font-size: 12px; }
+  .log li { display: flex; gap: 8px; padding: 4px 0; color: #d4d4d8; }
+  .log li span { color: #52525b; }
+  .log li b { font-weight: 500; }
+  .c-indigo { color: #e4e4e7; } .c-green { color: #6ee7b7; } .c-amber { color: #fcd34d; }
+
+  /* floating critic score */
+  .score { left: -44px; bottom: -78px; padding: 16px 20px; display: flex; align-items: center; gap: 14px;  }
+  .ring { width: 58px; height: 58px; }
+  .score b { display: block; font-size: 15px; color: #fff; }
+  .score span { font-size: 12.5px; color: #a1a1aa; }
+</style>
+</head>
+<body>
+  <div class="grid"></div>
+  
+
+  <div class="wrap">
+    <!-- LEFT -->
+    <div class="left">
+      <div class="brand">
+        <div class="mark">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#0C0C0D" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2 4 6v6c0 5 3.4 8.6 8 10 4.6-1.4 8-5 8-10V6l-8-4Z"/><path d="m8.5 12 2.5 2.5 4.5-5"/>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-name">KIRA</div>
+          <div class="brand-sub">Autonomous AI Task Agent</div>
+        </div>
+      </div>
+
+      <h1>An AI agent that<br/><span class="grad">checks its own work.</span></h1>
+      <p class="lede">Describe a goal. KIRA plans it, runs real tools on real data, verifies every number against the evidence, and shows its sources.</p>
+
+      <div class="stats">
+        <div class="stat"><b>9</b><span>sandboxed tools</span></div>
+        <div class="stat"><b>6/6</b><span>live benchmarks</span></div>
+        <div class="stat"><b>44</b><span>passing tests</span></div>
+      </div>
+
+      <div class="stack">
+        <span class="chip">FastAPI</span><span class="chip">Next.js 14</span><span class="chip">Groq LLM</span>
+        <span class="chip">RAG + pgvector</span><span class="chip">Pandas</span><span class="chip">SSE streaming</span>
+      </div>
+    </div>
+
+    <!-- RIGHT -->
+    <div class="right">
+      <div class="card main">
+        <div class="topbar">
+          <div class="dots"><i></i><i></i><i></i></div>
+          <span class="badge ok">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+            Verified · 0.98
+          </span>
+        </div>
+
+        <div class="prompt"><small>Task</small>Analyze sales_q3.csv and find which region drove the Q3 revenue drop.</div>
+
+        <div class="steps">
+          <div class="step"><span class="tick"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#e4e4e7" stroke-width="3.2"><path d="M20 6 9 17l-5-5"/></svg></span>Plan</div>
+          <div class="line"></div>
+          <div class="step"><span class="tick"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#e4e4e7" stroke-width="3.2"><path d="M20 6 9 17l-5-5"/></svg></span>Execute</div>
+          <div class="line"></div>
+          <div class="step"><span class="tick"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#e4e4e7" stroke-width="3.2"><path d="M20 6 9 17l-5-5"/></svg></span>Draft</div>
+          <div class="line"></div>
+          <div class="step"><span class="tick" style="background:rgba(16,185,129,.18);border-color:rgba(52,211,153,.6)"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#6ee7b7" stroke-width="3.2"><path d="M20 6 9 17l-5-5"/></svg></span>Verify</div>
+        </div>
+
+        <div class="answer">
+          <div class="answer-text">
+            <small>Answer</small>
+            <p>Region A drove the Q3 revenue drop, with a <em>−60.6%</em> change from 2025&nbsp;Q2 to 2025&nbsp;Q3, while the other regions held steady.</p>
+          </div>
+          <div class="chart">
+            <small>Revenue by region</small>
+            <svg width="182" height="96" viewBox="0 0 182 96">
+              <line x1="0" y1="88" x2="182" y2="88" stroke="#27272a"/>
+              <!-- A -->
+              <rect x="8"   y="14" width="16" height="74" rx="3" fill="#3f3f46"/>
+              <rect x="27"  y="59" width="16" height="29" rx="3" fill="#f87171"/>
+              <!-- B -->
+              <rect x="70"  y="34" width="16" height="54" rx="3" fill="#3f3f46"/>
+              <rect x="89"  y="32" width="16" height="56" rx="3" fill="#a1a1aa"/>
+              <!-- C -->
+              <rect x="132" y="44" width="16" height="44" rx="3" fill="#3f3f46"/>
+              <rect x="151" y="45" width="16" height="43" rx="3" fill="#a1a1aa"/>
+            </svg>
+            <div class="legend"><span><i style="background:#3f3f46"></i>Q2</span><span><i style="background:#a1a1aa"></i>Q3</span><span style="margin-left:auto;color:#71717a">A · B · C</span></div>
+          </div>
+        </div>
+
+        <div class="checks">
+          <div class="check"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Every number found in tool output</div>
+          <div class="check"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Claims reviewed by critic</div>
+        </div>
+
+        <div class="sources">
+          <small>Sources</small>
+          <span class="src">sales_q3.csv</span><span class="src">python_analysis</span><span class="src">report_generator</span>
+        </div>
+      </div>
+
+      <div class="card log">
+        <h4><span class="live"></span>Live activity</h4>
+        <ul>
+          <li><span>01</span><b class="c-indigo">PLAN_CREATED</b></li>
+          <li><span>02</span><b>TOOL_STARTED</b></li>
+          <li><span>03</span><b class="c-green">TOOL_COMPLETED</b></li>
+          <li><span>04</span><b class="c-amber">VERIFICATION_STARTED</b></li>
+          <li><span>05</span><b class="c-green">TASK_COMPLETED</b></li>
+        </ul>
+      </div>
+
+      <div class="card score">
+        <svg class="ring" viewBox="0 0 54 54">
+          <circle cx="27" cy="27" r="22" fill="none" stroke="#27272a" stroke-width="6"/>
+          <circle cx="27" cy="27" r="22" fill="none" stroke="#34d399" stroke-width="6" stroke-linecap="round"
+                  stroke-dasharray="135.5 138.2" transform="rotate(-90 27 27)"/>
+          <text x="27" y="31.5" text-anchor="middle" font-size="13" font-weight="700" fill="#fff" font-family="Segoe UI, sans-serif">.98</text>
+        </svg>
+        <div><b>Critic score</b><span>numeric check + LLM review</span></div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

@@ -2,6 +2,8 @@
 
 <div align="center">
 
+![KIRA: an AI agent that checks its own work](docs/assets/kira-cover.png)
+
 [![Python](https://img.shields.io/badge/Python-3.13-blue.svg)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115-009688.svg)](https://fastapi.tiangolo.com/)
 [![Next.js](https://img.shields.io/badge/Next.js-14-black.svg)](https://nextjs.org/)
